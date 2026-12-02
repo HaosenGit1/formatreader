@@ -29,6 +29,7 @@ import { groupFiles } from './companions';
 import { messageView } from './info-view';
 import { assertUniqueIds, pickViewer, withTrials } from './registry';
 import type { OpenContext, OpenedView, ViewerEntry, ViewerModule } from './viewer';
+import { addPrintWatermark, currentPrintOptions, removePrintWatermark, type PrintOptions } from './watermark';
 
 const s = strings({
   // Brand slogan: the same words for every visitor.
@@ -66,6 +67,8 @@ const s = strings({
   cancel: { en: 'Cancel', zh: '取消' },
   trail: { en: 'Opened from', zh: '打开自' },
   tabs: { en: 'Open files', zh: '已打开的文件' },
+  prevTab: { en: 'Previous file', zh: '上一个文件' },
+  nextTab: { en: 'Next file', zh: '下一个文件' },
   closeTab: { en: 'Close', zh: '关闭' },
   newWindow: { en: 'Open in a new browser tab', zh: '在新的浏览器标签页中打开' },
   tooMany: {
@@ -272,7 +275,7 @@ export function startApp(categoryViewers: ViewerEntry[]): void {
     }
     if (c.size >= 0) tools.push(h('button', { type: 'button', class: 'btn about-btn', title: s('about'), onclick: () => toggleAbout(c) }, 'ⓘ ', s('aboutShort')));
     tools.push(fullscreenButton(c.view));
-    if (canPrint(c)) tools.push(h('button', { type: 'button', class: 'btn print-btn', title: s('printTitle'), onclick: () => printFile() }, '🖨 ', s('print')));
+    if (canPrint(c)) tools.push(h('button', { type: 'button', class: 'btn print-btn', title: s('printTitle'), onclick: () => void askPrint() }, '🖨 ', s('print')));
     tools.push(h('button', { type: 'button', class: 'btn', onclick: () => void chooseFiles() }, s('openAnother')));
 
     let meta: string[] = [];
@@ -606,9 +609,16 @@ export function startApp(categoryViewers: ViewerEntry[]): void {
   /** Several files open at once, one tab each. The strip shows once there is more than one. */
   function tabStrip(): HTMLElement {
     const shown = tabs.length > 1 || (tabs.length === 1 && !active);
+    // ‹ › step to the file before / after the one shown (the front page: › goes to the first).
+    const at = active ? tabs.indexOf(active) : -1;
+    const step = (cls: string, label: string, to: number, glyph: string) =>
+      tabs.length > 1
+        ? h('button', { type: 'button', class: `tab-step ${cls}`, title: label, 'aria-label': label, disabled: !tabs[to] || to === at, onclick: () => tabs[to] && activate(tabs[to]) }, glyph)
+        : null;
     return h(
       'nav',
       { class: 'tab-strip', 'aria-label': s('tabs'), hidden: !shown },
+      step('tab-prev', s('prevTab'), at - 1, '‹'),
       h(
         'div',
         { class: 'tab-list', role: 'tablist', onkeydown: (e: Event) => tabKeys(e as KeyboardEvent) },
@@ -641,6 +651,7 @@ export function startApp(categoryViewers: ViewerEntry[]): void {
           );
         }),
       ),
+      step('tab-next', s('nextTab'), at + 1, '›'),
     );
   }
   const renderStrip = () => {
@@ -923,21 +934,32 @@ export function startApp(categoryViewers: ViewerEntry[]): void {
   /** Sound, video, archives, folders and unknown files have nothing useful to put on paper. */
   const canPrint = (c: Current) => c.view.print !== false && !['sounds', 'videos', 'archives'].includes(c.entry.category) && c.entry.id !== 'core/folder' && c.entry.id !== infoEntry.id;
 
-  /** The browser's print window (printers, and "Save as PDF"); the file only, not the site around it. */
-  function printFile() {
-    const p = current?.view.print;
-    if (typeof p === 'function') {
-      try {
-        return p();
-      } catch (err) {
-        console.error('Viewer failed to print', err);
-      }
+  /** First the choices (watermark…; the print-options code loads only when asked), then print. */
+  async function askPrint() {
+    const view = current?.view;
+    if (!view) return;
+    let mod: typeof import('./print-options');
+    try {
+      mod = await import('./print-options');
+    } catch {
+      return printFile(view, currentPrintOptions());
     }
-    window.print();
+    if (current?.view !== view) return;
+    mod.openPrintOptions({ canRemove: view.removesWatermarks === true, run: (o) => printFile(view, o) });
+  }
+
+  /** The browser's print window (printers, and "Save as PDF"); the file only, not the site around it. */
+  function printFile(view: OpenedView, o: PrintOptions): void | Promise<void> {
+    const p = view.print;
+    if (typeof p === 'function') return p(o);
+    // The panel goes away first, then the print window opens (beforeprint adds the watermark).
+    setTimeout(() => window.print(), 50);
   }
 
   // Drawings, charts and maps are drawn on canvases: on paper they become pictures that fit the page.
   window.addEventListener('beforeprint', () => {
+    // The watermark chosen last (Print / PDF panel), over every printed page.
+    addPrintWatermark(currentPrintOptions());
     // Word documents print on paper of their own page size (A4, Letter…), one sheet per page.
     const page = app.querySelector<HTMLElement>('main.doc .docx-wrapper > section.docx');
     if (page && !document.getElementById('fr-print-page')) {
@@ -957,15 +979,16 @@ export function startApp(categoryViewers: ViewerEntry[]): void {
     }
   });
   window.addEventListener('afterprint', () => {
+    removePrintWatermark();
     document.getElementById('fr-print-page')?.remove();
     app.querySelectorAll('.print-snap').forEach((el) => el.remove());
     app.querySelectorAll('.print-hide').forEach((el) => el.classList.remove('print-hide'));
   });
-  // Ctrl/⌘+P: a viewer that prints in its own way (a PDF) does so here too.
+  // Ctrl/⌘+P: a viewer that prints in its own way (a PDF) asks first, as the button does.
   document.addEventListener('keydown', (e) => {
     if ((e.key === 'p' || e.key === 'P') && (e.metaKey || e.ctrlKey) && !e.altKey && typeof current?.view.print === 'function') {
       e.preventDefault();
-      printFile();
+      void askPrint();
     }
   });
 

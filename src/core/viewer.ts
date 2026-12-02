@@ -8,6 +8,7 @@
  * reaches into a viewer: a bug in one viewer cannot break another.
  */
 import type { Category, FormatInfo } from './detect-format';
+import type { PrintOptions } from './watermark';
 
 export interface AcceptContext {
   /** Format identified from the file's bytes, or null (usually: text). */
@@ -84,10 +85,14 @@ export interface OpenedView {
   unsaved?(): boolean;
   /**
    * Printing (and "Save as PDF" in the print window). Leave out for the usual: the page prints
-   * the file without the site around it. A function prints in its own way (a PDF prints itself);
+   * the file without the site around it (the shell adds the watermark chosen, if any).
+   * A function prints in its own way (a PDF prints itself) and must apply `o.watermark` itself;
+   * it may return a promise while it prepares, and throw an Error whose message is shown.
    * false hides the Print button (nothing useful on paper).
    */
-  print?: false | (() => void);
+  print?: false | ((o: PrintOptions) => void | Promise<void>);
+  /** Print can take out the watermarks the file already has (a PDF): the print panel offers it. */
+  removesWatermarks?: boolean;
   /** The file's tab was put in the background (another tab chosen): stop sound, timers, animations. */
   onHide?(): void;
   /** Release resources (object URLs, observers, listeners). */

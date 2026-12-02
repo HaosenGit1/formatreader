@@ -7,3 +7,4 @@ coverage/
 !samples/**/*.log
 public/vendor/
 dist-portable
+.gstack/

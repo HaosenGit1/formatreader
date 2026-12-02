@@ -5,6 +5,7 @@
  *
  * Nothing in the book runs: scripts and event handlers are removed, and the frame is sandboxed.
  */
+import { currentPrintOptions, watermarkLayer, WATERMARK_PRINT_CSS } from '../../../core/watermark';
 
 export interface PrintSection {
   load(): Promise<string | null> | string | null;
@@ -194,7 +195,17 @@ export async function printHtml(html: string, done: () => void = () => {}): Prom
   document.body.append(frame);
   await loaded;
   const win = frame.contentWindow!;
-  await settled(frame.contentDocument!);
+  const doc = frame.contentDocument!;
+  // The watermark chosen in the Print / PDF panel, over every sheet.
+  const wm = currentPrintOptions();
+  const layer = wm.watermark ? watermarkLayer(wm.watermark, wm.size, doc) : null;
+  if (layer) {
+    const css = doc.createElement('style');
+    css.textContent = WATERMARK_PRINT_CSS;
+    doc.head.append(css);
+    doc.body.append(layer);
+  }
+  await settled(doc);
   // Remove the frame once the print window closes (and in any case after a while).
   let cleaned = false;
   const cleanup = () => {
