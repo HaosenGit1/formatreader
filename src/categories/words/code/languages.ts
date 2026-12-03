@@ -31,6 +31,9 @@ const CODE: Record<string, string> = {
   // Industrial / engineering
   st: 'delphi', scl: 'delphi', il: 'plaintext', awl: 'plaintext', gcode: 'gcode', nc: 'gcode', ngc: 'gcode',
   tap: 'gcode', step: 'step21', stp: 'step21', p21: 'step21', scad: 'openscad', glsl: 'glsl', frag: 'glsl', vert: 'glsl',
+  // Electronics: SPICE netlists, IBIS models, IPC-D-356 test netlists, EDA project files
+  cir: 'spice', sp: 'spice', spi: 'spice', spice: 'spice', ckt: 'spice', cki: 'spice', subckt: 'spice', asy: 'plaintext',
+  ibs: 'ibis', ebd: 'ibis', ipc: 'plaintext', d356: 'plaintext', prjpcb: 'ini', prjpcbstructure: 'plaintext', outjob: 'ini',
   // Shell / scripts
   sh: 'bash', bash: 'bash', zsh: 'bash', fish: 'bash', ksh: 'bash', command: 'bash',
   ps1: 'powershell', psm1: 'powershell', psd1: 'powershell', bat: 'dos', cmd: 'dos',
@@ -62,7 +65,7 @@ const BY_NAME: Record<string, string> = {
 };
 
 /** Data formats that are pretty-printed before highlighting. */
-const JSON_EXT = new Set(['json', 'geojson', 'webmanifest', 'har', 'ipynb', 'jsonc', 'json5', 'babelrc', 'eslintrc', 'jsonl', 'ndjson']);
+const JSON_EXT = new Set(['json', 'geojson', 'webmanifest', 'har', 'ipynb', 'jsonc', 'json5', 'babelrc', 'eslintrc', 'jsonl', 'ndjson', 'kicad_pro', 'kicad_prl']);
 
 export interface CodeKind {
   language: string;
@@ -116,7 +119,7 @@ export const LANGUAGE_NAMES: Record<string, string> = {
   x86asm: 'Assembly', armasm: 'ARM Assembly', gcode: 'G-code', step21: 'STEP', glsl: 'GLSL', latex: 'LaTeX',
   graphql: 'GraphQL', protobuf: 'Protocol Buffers', dockerfile: 'Dockerfile', makefile: 'Makefile',
   cmake: 'CMake', vhdl: 'VHDL', http: 'HTTP', plaintext: 'Text', markdown: 'Markdown', ocaml: 'OCaml',
-  matlab: 'MATLAB', sas: 'SAS', hcl: 'Terraform / HCL', solidity: 'Solidity', llvm: 'LLVM IR', wasm: 'WebAssembly', asciidoc: 'AsciiDoc', ldif: 'LDIF',
+  matlab: 'MATLAB', sas: 'SAS', hcl: 'Terraform / HCL', solidity: 'Solidity', llvm: 'LLVM IR', wasm: 'WebAssembly', asciidoc: 'AsciiDoc', ldif: 'LDIF', spice: 'SPICE netlist', ibis: 'IBIS model',
 };
 
 export function languageName(id: string): string {

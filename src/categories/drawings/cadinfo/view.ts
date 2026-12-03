@@ -7,7 +7,7 @@ import './cadinfo.css';
 import { h } from '../../../core/dom';
 import { lang, strings } from '../../../core/i18n';
 import type { OpenContext, OpenedView } from '../../../core/viewer';
-import { CAD_KINDS } from './formats';
+import { CAD_KINDS, cadKind } from './formats';
 import { bestPreview, type Found } from './preview';
 
 const s = strings({
@@ -24,9 +24,9 @@ const extOf = (n: string) => /\.([a-z0-9]+)$/i.exec(n)?.[1]?.toLowerCase() ?? ''
 
 export async function open(file: File, ctx: OpenContext): Promise<OpenedView> {
   const ext = extOf(file.name);
-  const kind = CAD_KINDS[ext] ?? CAD_KINDS[ctx.format?.id ?? ''];
   ctx.progress?.(s('searching'));
   const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = cadKind(ext, bytes) ?? CAD_KINDS[ctx.format?.id ?? ''];
   const sheets = ctx.format?.id === 'dwf' || ext === 'dwf' ? await dwfSheets(bytes) : [];
   const preview = sheets[0] ?? (await bestPreview(bytes));
   const url = preview ? URL.createObjectURL(preview.blob) : '';

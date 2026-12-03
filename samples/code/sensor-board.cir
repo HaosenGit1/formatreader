@@ -1,0 +1,20 @@
+* Temperature sensor board: I2C pull-up and supply filter (sample for FormatReader)
+* Run with ngspice: ngspice -b sensor-board.cir
+
+.param vsupply=3.3 rpull=4.7k cbus=50p
+
+V1    vcc   0      DC {vsupply}
+C1    vcc   0      100n
+R1    vcc   sda    {rpull}
+CBUS  sda   0      {cbus}          ; wiring and pin capacitance
+* The sensor's open-drain SDA output, pulling low at 100 kHz
+XU1   sda   0      od_driver
+.subckt od_driver out gnd
+S1    out   gnd    ctrl gnd  sw
+VCTL  ctrl  gnd    PULSE(0 1 0 10n 10n 5u 10u)
+.model sw SW(Ron=20 Roff=1meg Vt=0.5)
+.ends od_driver
+
+.tran 10n 30u
+.measure tran trise TRIG v(sda) VAL=0.99 RISE=1 TARG v(sda) VAL=2.31 RISE=1
+.end

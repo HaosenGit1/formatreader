@@ -28,6 +28,8 @@ export function preloadHighlighter(language?: string): Promise<unknown> {
 const customLanguages: Partial<Record<string, () => Promise<{ default: Parameters<Hljs['registerLanguage']>[1] }>>> = {
   hcl: () => import('./langs/hcl'),
   solidity: () => import('./langs/solidity'),
+  spice: () => import('./langs/spice'),
+  ibis: () => import('./langs/ibis'),
 };
 
 async function highlighter(language: string): Promise<Hljs | null> {

@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE eagle SYSTEM "eagle.dtd">
+<eagle version="9.6.2">
+<drawing>
+<settings><setting alwaysvectorfont="no"/></settings>
+<grid distance="0.1" unitdist="inch" unit="inch" style="lines" multiple="1" display="no" altdistance="0.01" altunitdist="inch" altunit="inch"/>
+<layers>
+<layer number="1" name="Top" color="4" fill="1" visible="yes" active="yes"/>
+<layer number="16" name="Bottom" color="1" fill="1" visible="yes" active="yes"/>
+<layer number="17" name="Pads" color="2" fill="1" visible="yes" active="yes"/>
+<layer number="18" name="Vias" color="2" fill="1" visible="yes" active="yes"/>
+<layer number="19" name="Unrouted" color="6" fill="1" visible="yes" active="yes"/>
+<layer number="20" name="Dimension" color="15" fill="1" visible="yes" active="yes"/>
+<layer number="21" name="tPlace" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="22" name="bPlace" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="25" name="tNames" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="26" name="bNames" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="27" name="tValues" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="28" name="bValues" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="29" name="tStop" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="30" name="bStop" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="31" name="tCream" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="32" name="bCream" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="44" name="Drills" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="45" name="Holes" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="51" name="tDocu" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="52" name="bDocu" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="91" name="Nets" color="2" fill="1" visible="yes" active="yes"/>
+<layer number="92" name="Busses" color="1" fill="1" visible="yes" active="yes"/>
+<layer number="94" name="Symbols" color="4" fill="1" visible="yes" active="yes"/>
+<layer number="95" name="Names" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="96" name="Values" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="97" name="Info" color="7" fill="1" visible="yes" active="yes"/>
+<layer number="98" name="Guide" color="6" fill="1" visible="yes" active="yes"/>
+</layers>
+<board>
+<plain>
+<wire x1="0" y1="0" x2="30" y2="0" width="0" layer="20"/>
+<wire x1="30" y1="0" x2="30" y2="20" width="0" layer="20"/>
+<wire x1="30" y1="20" x2="0" y2="20" width="0" layer="20"/>
+<wire x1="0" y1="20" x2="0" y2="0" width="0" layer="20"/>
+<text x="2" y="1.5" size="1" layer="21">SENSOR BOARD rev A</text>
+<text x="24" y="1.2" size="1" layer="22" rot="MR0">FormatReader</text>
+<hole x="2.5" y="17.5" drill="3.2"/>
+<hole x="27.5" y="2.5" drill="3.2"/>
+<circle x="2.5" y="17.5" radius="2.2" width="0.15" layer="21"/>
+<circle x="27.5" y="2.5" radius="2.2" width="0.15" layer="21"/>
+</plain>
+<libraries><library name="sensor-board">
+<description>Parts of the sensor board sample</description>
+<packages>
+<package name="SOT-563">
+<smd name="1" x="-0.8" y="0.5" dx="0.6" dy="0.3" layer="1" roundness="30"/>
+<smd name="2" x="-0.8" y="0" dx="0.6" dy="0.3" layer="1" roundness="30"/>
+<smd name="3" x="-0.8" y="-0.5" dx="0.6" dy="0.3" layer="1" roundness="30"/>
+<smd name="4" x="0.8" y="-0.5" dx="0.6" dy="0.3" layer="1" roundness="30"/>
+<smd name="5" x="0.8" y="0" dx="0.6" dy="0.3" layer="1" roundness="30"/>
+<smd name="6" x="0.8" y="0.5" dx="0.6" dy="0.3" layer="1" roundness="30"/>
+<wire x1="-1.1" y1="1.1" x2="1.1" y2="1.1" width="0.15" layer="21"/>
+<wire x1="-1.1" y1="-1.1" x2="1.1" y2="-1.1" width="0.15" layer="21"/>
+<circle x="-1.4" y="1.4" radius="0.1" width="0.2" layer="21"/>
+<text x="-1.1" y="1.4" size="0.8" layer="25">&gt;NAME</text>
+<text x="-1.1" y="-2.2" size="0.6" layer="27">&gt;VALUE</text>
+</package>
+<package name="0603">
+<smd name="1" x="-0.8" y="0" dx="0.8" dy="0.9" layer="1"/>
+<smd name="2" x="0.8" y="0" dx="0.8" dy="0.9" layer="1"/>
+<wire x1="-0.3" y1="0.6" x2="0.3" y2="0.6" width="0.12" layer="21"/>
+<wire x1="-0.3" y1="-0.6" x2="0.3" y2="-0.6" width="0.12" layer="21"/>
+<text x="-1.2" y="0.8" size="0.8" layer="25">&gt;NAME</text>
+<text x="-1.2" y="-1.6" size="0.6" layer="27">&gt;VALUE</text>
+</package>
+<package name="HDR1X3">
+<pad name="1" x="0" y="2.54" drill="1" diameter="1.7" shape="square"/>
+<pad name="2" x="0" y="0" drill="1" diameter="1.7"/>
+<pad name="3" x="0" y="-2.54" drill="1" diameter="1.7" shape="octagon"/>
+<wire x1="-1.3" y1="-3.8" x2="1.3" y2="-3.8" width="0.15" layer="21"/>
+<wire x1="1.3" y1="-3.8" x2="1.3" y2="3.8" width="0.15" layer="21"/>
+<wire x1="1.3" y1="3.8" x2="-1.3" y2="3.8" width="0.15" layer="21"/>
+<wire x1="-1.3" y1="3.8" x2="-1.3" y2="-3.8" width="0.15" layer="21"/>
+<text x="-1.3" y="4.2" size="0.8" layer="25">&gt;NAME</text>
+<text x="-1.3" y="-5" size="0.6" layer="27">&gt;VALUE</text>
+</package>
+</packages>
+<symbols>
+<symbol name="TMP102">
+<wire x1="-7.62" y1="5.08" x2="7.62" y2="5.08" width="0.254" layer="94"/>
+<wire x1="7.62" y1="5.08" x2="7.62" y2="-5.08" width="0.254" layer="94"/>
+<wire x1="7.62" y1="-5.08" x2="-7.62" y2="-5.08" width="0.254" layer="94"/>
+<wire x1="-7.62" y1="-5.08" x2="-7.62" y2="5.08" width="0.254" layer="94"/>
+<pin name="V+" x="-10.16" y="2.54" length="short" direction="pwr"/>
+<pin name="GND" x="-10.16" y="-2.54" length="short" direction="pwr"/>
+<pin name="SDA" x="10.16" y="2.54" length="short" rot="R180" direction="io"/>
+<pin name="SCL" x="10.16" y="0" length="short" rot="R180" direction="in"/>
+<pin name="ALERT" x="10.16" y="-2.54" length="short" rot="R180" direction="out" function="dot"/>
+<text x="-7.62" y="5.842" size="1.778" layer="95">&gt;NAME</text>
+<text x="-7.62" y="-7.62" size="1.778" layer="96">&gt;VALUE</text>
+</symbol>
+<symbol name="R">
+<wire x1="-2.54" y1="-0.889" x2="2.54" y2="-0.889" width="0.254" layer="94"/>
+<wire x1="2.54" y1="0.889" x2="-2.54" y2="0.889" width="0.254" layer="94"/>
+<wire x1="2.54" y1="-0.889" x2="2.54" y2="0.889" width="0.254" layer="94"/>
+<wire x1="-2.54" y1="-0.889" x2="-2.54" y2="0.889" width="0.254" layer="94"/>
+<pin name="1" x="-5.08" y="0" visible="off" length="short" direction="pas" swaplevel="1"/>
+<pin name="2" x="5.08" y="0" visible="off" length="short" direction="pas" swaplevel="1" rot="R180"/>
+<text x="-3.81" y="1.4986" size="1.778" layer="95">&gt;NAME</text>
+<text x="-3.81" y="-3.302" size="1.778" layer="96">&gt;VALUE</text>
+</symbol>
+<symbol name="C">
+<wire x1="-0.635" y1="-1.524" x2="-0.635" y2="1.524" width="0.508" layer="94"/>
+<wire x1="0.635" y1="-1.524" x2="0.635" y2="1.524" width="0.508" layer="94"/>
+<pin name="1" x="-2.54" y="0" visible="off" length="short" direction="pas" rot="R0"/>
+<pin name="2" x="2.54" y="0" visible="off" length="short" direction="pas" rot="R180"/>
+<text x="-1.27" y="2.032" size="1.778" layer="95">&gt;NAME</text>
+<text x="-1.27" y="-3.81" size="1.778" layer="96">&gt;VALUE</text>
+</symbol>
+<symbol name="HDR3">
+<wire x1="-2.54" y1="5.08" x2="2.54" y2="5.08" width="0.254" layer="94"/>
+<wire x1="2.54" y1="5.08" x2="2.54" y2="-5.08" width="0.254" layer="94"/>
+<wire x1="2.54" y1="-5.08" x2="-2.54" y2="-5.08" width="0.254" layer="94"/>
+<wire x1="-2.54" y1="-5.08" x2="-2.54" y2="5.08" width="0.254" layer="94"/>
+<pin name="1" x="-5.08" y="2.54" length="short" visible="pad" direction="pas"/>
+<pin name="2" x="-5.08" y="0" length="short" visible="pad" direction="pas"/>
+<pin name="3" x="-5.08" y="-2.54" length="short" visible="pad" direction="pas"/>
+<text x="-2.54" y="5.842" size="1.778" layer="95">&gt;NAME</text>
+<text x="-2.54" y="-7.62" size="1.778" layer="96">&gt;VALUE</text>
+</symbol>
+<symbol name="VCC">
+<wire x1="-1.27" y1="1.27" x2="1.27" y2="1.27" width="0.254" layer="94"/>
+<pin name="3V3" x="0" y="0" visible="off" length="point" direction="sup" rot="R90"/>
+<text x="0" y="2.032" size="1.778" layer="96" align="bottom-center">&gt;VALUE</text>
+</symbol>
+<symbol name="GND">
+<wire x1="-1.905" y1="0" x2="1.905" y2="0" width="0.254" layer="94"/>
+<wire x1="-1.27" y1="-0.635" x2="1.27" y2="-0.635" width="0.254" layer="94"/>
+<wire x1="-0.635" y1="-1.27" x2="0.635" y2="-1.27" width="0.254" layer="94"/>
+<pin name="GND" x="0" y="2.54" visible="off" length="short" direction="sup" rot="R270"/>
+<text x="0" y="-3.81" size="1.778" layer="96" align="bottom-center">&gt;VALUE</text>
+</symbol>
+</symbols>
+<devicesets>
+<deviceset name="TMP102" prefix="U">
+<gates><gate name="G$1" symbol="TMP102" x="0" y="0"/></gates>
+<devices><device name="" package="SOT-563"><connects><connect gate="G$1" pin="V+" pad="5"/><connect gate="G$1" pin="GND" pad="2"/><connect gate="G$1" pin="SDA" pad="6"/><connect gate="G$1" pin="SCL" pad="1"/><connect gate="G$1" pin="ALERT" pad="3"/></connects><technologies><technology name=""/></technologies></device></devices>
+</deviceset>
+<deviceset name="R" prefix="R" uservalue="yes">
+<gates><gate name="G$1" symbol="R" x="0" y="0"/></gates>
+<devices><device name="" package="0603"><connects><connect gate="G$1" pin="1" pad="1"/><connect gate="G$1" pin="2" pad="2"/></connects><technologies><technology name=""/></technologies></device></devices>
+</deviceset>
+<deviceset name="C" prefix="C" uservalue="yes">
+<gates><gate name="G$1" symbol="C" x="0" y="0"/></gates>
+<devices><device name="" package="0603"><connects><connect gate="G$1" pin="1" pad="1"/><connect gate="G$1" pin="2" pad="2"/></connects><technologies><technology name=""/></technologies></device></devices>
+</deviceset>
+<deviceset name="HDR3" prefix="J">
+<gates><gate name="G$1" symbol="HDR3" x="0" y="0"/></gates>
+<devices><device name="" package="HDR1X3"><connects><connect gate="G$1" pin="1" pad="1"/><connect gate="G$1" pin="2" pad="2"/><connect gate="G$1" pin="3" pad="3"/></connects><technologies><technology name=""/></technologies></device></devices>
+</deviceset>
+<deviceset name="3V3" prefix="">
+<gates><gate name="G$1" symbol="VCC" x="0" y="0"/></gates>
+<devices><device name="" ><technologies><technology name=""/></technologies></device></devices>
+</deviceset>
+<deviceset name="GND" prefix="">
+<gates><gate name="G$1" symbol="GND" x="0" y="0"/></gates>
+<devices><device name="" ><technologies><technology name=""/></technologies></device></devices>
+</deviceset>
+</devicesets>
+</library></libraries>
+<elements>
+<element name="U1" library="sensor-board" package="SOT-563" value="TMP102" x="10" y="10"/>
+<element name="R1" library="sensor-board" package="0603" value="4.7k" x="17" y="13" rot="R90"/>
+<element name="C1" library="sensor-board" package="0603" value="100nF" x="5" y="10" rot="R90"/>
+<element name="J1" library="sensor-board" package="HDR1X3" value="Header 3" x="26" y="10" smashed="yes">
+<attribute name="NAME" x="24.7" y="14.4" size="0.8" layer="25"/>
+<attribute name="VALUE" x="24.5" y="4.8" size="0.6" layer="27"/>
+</element>
+</elements>
+<signals>
+<signal name="SDA">
+<contactref element="U1" pad="6"/><contactref element="R1" pad="2"/><contactref element="J1" pad="1"/>
+<wire x1="10.8" y1="10.5" x2="12" y2="12.2" width="0.25" layer="1"/>
+<wire x1="12" y1="12.2" x2="17" y2="12.2" width="0.25" layer="1"/>
+<wire x1="17" y1="12.2" x2="20" y2="12.54" width="0.25" layer="1"/>
+<wire x1="20" y1="12.54" x2="26" y2="12.54" width="0.25" layer="1"/>
+</signal>
+<signal name="SCL">
+<contactref element="U1" pad="1"/><contactref element="J1" pad="2"/>
+<wire x1="9.2" y1="10.5" x2="8.5" y2="11.5" width="0.25" layer="1"/>
+<wire x1="8.5" y1="11.5" x2="8.5" y2="15" width="0.25" layer="1"/>
+<via x="8.5" y="15" extent="1-16" drill="0.3" diameter="0.6"/>
+<wire x1="8.5" y1="15" x2="22" y2="15" width="0.25" layer="16"/>
+<wire x1="22" y1="15" x2="22" y2="10" width="0.25" layer="16" curve="-30"/>
+<via x="22" y="10" extent="1-16" drill="0.3" diameter="0.6"/>
+<wire x1="22" y1="10" x2="26" y2="10" width="0.25" layer="1"/>
+</signal>
+<signal name="3V3">
+<contactref element="U1" pad="5"/><contactref element="R1" pad="1"/><contactref element="C1" pad="1"/>
+<wire x1="10.8" y1="10" x2="13" y2="10" width="0.4" layer="1"/>
+<wire x1="13" y1="10" x2="14" y2="13.8" width="0.4" layer="1"/>
+<wire x1="14" y1="13.8" x2="17" y2="13.8" width="0.4" layer="1"/>
+<wire x1="5" y1="10.8" x2="5" y2="16" width="0.4" layer="1"/>
+<wire x1="5" y1="16" x2="14" y2="16" width="0.4" layer="1"/>
+<wire x1="14" y1="16" x2="14" y2="13.8" width="0.4" layer="1"/>
+</signal>
+<signal name="GND">
+<contactref element="U1" pad="2"/><contactref element="C1" pad="2"/><contactref element="J1" pad="3"/>
+<wire x1="9.2" y1="10" x2="7.5" y2="8" width="0.4" layer="1"/>
+<via x="7.5" y="8" extent="1-16" drill="0.3" diameter="0.6"/>
+<wire x1="5" y1="9.2" x2="5" y2="7" width="0.4" layer="1"/>
+<via x="5" y="7" extent="1-16" drill="0.3" diameter="0.6"/>
+<polygon width="0.2" layer="16" isolate="0.3">
+<vertex x="0.5" y="0.5"/><vertex x="29.5" y="0.5"/><vertex x="29.5" y="19.5"/><vertex x="0.5" y="19.5"/>
+</polygon>
+</signal>
+</signals>
+</board>
+</drawing>
+</eagle>

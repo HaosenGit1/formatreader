@@ -48,6 +48,7 @@ const s = strings({
   printTitle: { en: 'Print what you see, or save it as PDF', zh: '打印当前画面，或另存为 PDF' },
 });
 
+const EAGLE_KIND: Record<string, string> = { board: 'EAGLE board', schematic: 'EAGLE schematic', library: 'EAGLE library' };
 const ALTIUM_KIND: Record<string, string> = { schdoc: 'Altium schematic', schlib: 'Altium schematic library', pcbdoc: 'Altium PCB', pcblib: 'Altium PCB library' };
 const KICAD_KIND: Record<string, string> = { kicad_sch: 'KiCad schematic', kicad_pcb: 'KiCad board', kicad_symbol_lib: 'KiCad symbol library', footprint: 'KiCad footprint', module: 'KiCad footprint' };
 
@@ -59,14 +60,15 @@ export async function open(file: File, ctx: OpenContext): Promise<OpenedView> {
   const isHpgl = !isDwg && /^(plt|hpgl|hgl|hpg|plo)$/.test(fileExt);
   const kicad = isDwg || isHpgl ? null : /^\s*\((kicad_sch|kicad_pcb|kicad_symbol_lib|footprint|module)\b/.exec(head)?.[1];
   const altium = !isDwg && !kicad && ALTIUM_KIND[fileExt] && (head.startsWith('\xd0\xcf\x11\xe0') || /^\|?HEADER=Protel/.test(head)) ? fileExt : null;
-  const isGerber = !isDwg && !isHpgl && !kicad && !altium && (looksGerber(head) || looksExcellon(head));
+  const eagle = !isDwg && !kicad && !altium && /<eagle[\s>]/.test(head.slice(0, 1024)) ? (/<(board|schematic|library)[\s>/]/.exec(head)?.[1] ?? 'board') : null;
+  const isGerber = !isDwg && !isHpgl && !kicad && !altium && !eagle && (looksGerber(head) || looksExcellon(head));
   const isDrill = isGerber && /^\s*M48\b/m.test(head);
   const version = isDwg ? head.slice(0, 6) : /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})/.exec(head)?.[1];
-  if (!isDwg && !isHpgl && !isGerber && !kicad && !altium && head.startsWith('AutoCAD Binary DXF')) throw new Error(s('binary'));
+  if (!isDwg && !isHpgl && !isGerber && !kicad && !altium && !eagle && head.startsWith('AutoCAD Binary DXF')) throw new Error(s('binary'));
   const report: Report = (step, fraction) => ctx.progress?.(s(`step_${step}`), fraction);
   let built: Built;
   try {
-    built = await buildDrawing(isDwg ? bytes.slice() : bytes, isDwg ? 'dwg' : isHpgl ? 'hpgl' : kicad ? 'kicad' : altium ? 'altium' : isGerber ? 'gerber' : 'dxf', report, ctx.signal, file.name);
+    built = await buildDrawing(isDwg ? bytes.slice() : bytes, isDwg ? 'dwg' : isHpgl ? 'hpgl' : kicad ? 'kicad' : altium ? 'altium' : eagle ? 'eagle' : isGerber ? 'gerber' : 'dxf', report, ctx.signal, file.name);
   } catch (err) {
     if ((err as Error)?.name === 'AbortError') throw err;
     if (isDwg) return dwgFallback(bytes, version ?? '', String((err as Error)?.message ?? err), ctx);
@@ -389,7 +391,7 @@ export async function open(file: File, ctx: OpenContext): Promise<OpenedView> {
 
   const skipped = [...built.skipped.entries()].filter(([t]) => !['VIEWPORT', 'ATTRIB', 'SEQEND', 'ATTRIB_HIDDEN'].includes(t));
   return {
-    meta: () => [isDwg ? 'DWG' : isHpgl ? 'HP-GL plot' : kicad ? KICAD_KIND[kicad] : altium ? ALTIUM_KIND[altium] : isDrill ? 'Excellon drill' : isGerber ? 'Gerber' : 'DXF', ...(version ? [`AutoCAD ${ACAD_VERSIONS[version] ?? version}`] : []), `${built.entityCount.toLocaleString()} ${s('entities')}`, `${built.layers.size} ${s(built.layers.size === 1 ? 'layerOne' : 'layerCount')}`, ...(built.layouts.length ? [`${built.layouts.length} ${s(built.layouts.length === 1 ? 'layoutOne' : 'layoutCount')}`] : [])],
+    meta: () => [isDwg ? 'DWG' : isHpgl ? 'HP-GL plot' : kicad ? KICAD_KIND[kicad] : altium ? ALTIUM_KIND[altium] : eagle ? EAGLE_KIND[eagle] : isDrill ? 'Excellon drill' : isGerber ? 'Gerber' : 'DXF', ...(version ? [`AutoCAD ${ACAD_VERSIONS[version] ?? version}`] : []), `${built.entityCount.toLocaleString()} ${s('entities')}`, `${built.layers.size} ${s(built.layers.size === 1 ? 'layerOne' : 'layerCount')}`, ...(built.layouts.length ? [`${built.layouts.length} ${s(built.layouts.length === 1 ? 'layoutOne' : 'layoutCount')}`] : [])],
     tools: () => tools,
     notices: () => (skipped.length ? [h('div', { class: 'notice subtle' }, s('skipped').replace('{list}', skipped.map(([t, n]) => `${t} (${n})`).join(', ')))] : []),
     destroy: () => {
@@ -515,12 +517,13 @@ function drawPrims(g: CanvasRenderingContext2D, prims: Prim[], m: Affine, layers
 
 /** A DWG LibreDWG can't read: show the preview AutoCAD saved in it, with the reason. */
 /** Parse and build in the background worker (website) or on the page (portable file). */
-async function buildDrawing(bytes: Uint8Array, kind: 'dxf' | 'dwg' | 'hpgl' | 'gerber' | 'kicad' | 'altium', report: Report, signal?: AbortSignal, name?: string): Promise<Built> {
+async function buildDrawing(bytes: Uint8Array, kind: 'dxf' | 'dwg' | 'hpgl' | 'gerber' | 'kicad' | 'altium' | 'eagle', report: Report, signal?: AbortSignal, name?: string): Promise<Built> {
   if (import.meta.env.MODE === 'portable') {
     const job = await import('./drawing-job');
     if (kind === 'gerber') return job.buildGerberBytes(bytes, report, name);
     if (kind === 'kicad') return job.buildKicadBytes(bytes, report);
     if (kind === 'altium') return job.buildAltiumBytes(bytes, report);
+    if (kind === 'eagle') return job.buildEagleBytes(bytes, report, name);
     return (kind === 'dwg' ? job.buildDwgBytes : kind === 'hpgl' ? job.buildHpglBytes : job.buildDxfBytes)(bytes, report);
   }
   const [{ startDrawingWorker }, { unpack }] = await Promise.all([import('./drawing-worker-host'), import('./drawing-job')]);

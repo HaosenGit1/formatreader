@@ -1,0 +1,49 @@
+|************************************************************************
+| IBIS model of an open-drain I2C output (sample for FormatReader)
+|************************************************************************
+[IBIS Ver]      5.1
+[File Name]     sensor-buffer.ibs
+[File Rev]      1.0
+[Date]          December 3, 2026
+[Source]        Written by hand for FormatReader; values are illustrative.
+[Disclaimer]    Not a real part's model.
+|
+[Component]     TMP102-like
+[Manufacturer]  Sample
+[Package]
+| variable      typ          min          max
+R_pkg           0.20         0.15         0.25
+L_pkg           1.2nH        1.0nH        1.5nH
+C_pkg           0.4pF        0.3pF        0.5pF
+|
+[Pin]   signal_name   model_name   R_pin   L_pin   C_pin
+1       SCL           SCL_IN
+2       GND           GND
+3       ALERT         OD_OUT
+4       ADD0          SCL_IN
+5       V+            POWER
+6       SDA           OD_OUT
+|
+[Model]         OD_OUT
+Model_type      Open_drain
+C_comp          2.0pF        1.5pF        2.5pF
+|
+[Voltage Range] 3.3V         3.0V         3.6V
+[Pulldown]
+| Voltage    I(typ)      I(min)      I(max)
+  -3.3V      -50mA       -40mA       -60mA
+   0.0V        0mA         0mA         0mA
+   0.4V        6mA         4mA         8mA
+   3.3V       30mA        20mA        40mA
+[Ramp]
+| variable   typ                  min                  max
+dV/dt_f      2.6V/12ns            2.4V/15ns            2.8V/10ns
+|
+[Model]         SCL_IN
+Model_type      Input
+C_comp          3.0pF        2.5pF        3.5pF
+Vinl = 0.99
+Vinh = 2.31
+[Voltage Range] 3.3V         3.0V         3.6V
+|
+[End]

@@ -11,7 +11,9 @@ import { looksExcellon, looksGerber } from './dxf/gerber-sniff';
 const GERBER_EXT = /^(gbr|ger|pho|art|gtl|gbl|gts|gbs|gto|gbo|gtp|gbp|gko|gm\d*|gml|g[1-9]|gp[1-9]|cmp|sol|stc|sts|plc|pls|drl|xln|exc|drd|txt)$/;
 
 /** Kept in step with cadinfo/formats.ts (the table itself loads only with the viewer). */
-const CAD_EXT = new Set(['dwf', 'skp', 'sldprt', 'sldasm', 'slddrw', 'ipt', 'iam', 'idw', 'ipn', 'rvt', 'rfa', 'rte', 'rft', '3dm', 'dgn', 'catpart', 'catproduct', 'catdrawing', 'max', 'vsd']);
+const CAD_EXT = new Set(['dwf', 'skp', 'sldprt', 'sldasm', 'slddrw', 'ipt', 'iam', 'idw', 'ipn', 'rvt', 'rfa', 'rte', 'rft', '3dm', 'dgn', 'catpart', 'catproduct', 'catdrawing', 'max', 'vsd', 'dsn', 'olb', 'opj', 'dra', 'psm', 'mcm', 'pcb']);
+/** Shared with EAGLE (XML, drawn in full): only the other programs' files get the info page. */
+const CAD_EXT_NOT_EAGLE = new Set(['brd', 'sch', 'lbr']);
 
 const text = (head: Uint8Array, n = 4096) => new TextDecoder('latin1').decode(head.subarray(0, n));
 
@@ -34,6 +36,8 @@ export const drawingsViewers: ViewerEntry[] = [
       (/^(kicad_sch|kicad_pcb|kicad_sym|kicad_mod)$/.test(ext) && /^\s*\((kicad_sch|kicad_pcb|kicad_symbol_lib|footprint|module)\b/.test(text(head, 200))) ||
       // Altium Designer schematics, boards and libraries (compound files, or the ASCII schematic).
       (/^(schdoc|schlib|pcbdoc|pcblib)$/.test(ext) && ((head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0) || /^\|?HEADER=Protel for Windows/.test(text(head, 100)))) ||
+      // EAGLE / Fusion 360 Electronics boards, schematics and libraries (XML, checked by content).
+      (/^(brd|sch|lbr)$/.test(ext) && /<eagle[\s>]/.test(text(head, 1024))) ||
       // Circuit boards: Gerber layers and Excellon drill files (checked by content).
       (GERBER_EXT.test(ext) && (looksGerber(text(head, 8192)) || looksExcellon(text(head, 8192)))),
     load: () => import('./dxf/view'),
@@ -96,7 +100,11 @@ export const drawingsViewers: ViewerEntry[] = [
     id: 'drawings/cadinfo',
     category: 'drawings',
     heavyAbove: () => 400 * 1024 * 1024,
-    accepts: ({ format, ext, head }) => format?.id === 'dwf' || (CAD_EXT.has(ext) && (ext !== 'prt' || text(head, 4) === '#UGC')),
+    accepts: ({ format, ext, head }) =>
+      format?.id === 'dwf' ||
+      (CAD_EXT.has(ext) && (ext !== 'prt' || text(head, 4) === '#UGC') && (ext !== 'dsn' || !/^\s*\(/.test(text(head, 64)))) ||
+      // Binary boards and schematics (Allegro, PADS, EAGLE before 6, KiCad 5): not EAGLE's XML.
+      (CAD_EXT_NOT_EAGLE.has(ext) && !/<eagle[\s>]|^\s*<\?xml/.test(text(head, 1024)) && (head[0] < 0x20 || /^EESchema/.test(text(head, 16)) || /[\0-\x08\x0e-\x1f]/.test(text(head, 512)))),
     load: () => import('./cadinfo/view'),
   },
   {

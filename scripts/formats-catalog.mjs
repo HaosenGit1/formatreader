@@ -51,12 +51,14 @@ const DRAWINGS = [
   { name: t('Plotter files (HP-GL, HP-GL/2): engineering prints, cutters, CNC', '绘图仪文件（HP-GL、HP-GL/2）：工程打印、刻字机、数控'), viewer: 'drawings/dxf', ext: ['plt'] },
   { name: t('Electronics (KiCad): schematics, circuit boards with every layer, symbol and footprint libraries', '电子设计（KiCad）：原理图、电路板（全部图层）、元件符号库和封装库'), viewer: 'drawings/dxf', ext: ['kicad_sch', 'kicad_pcb', 'kicad_sym', 'kicad_mod'] },
   { name: t('Electronics (Altium Designer): schematics, circuit boards with every layer, symbol and footprint libraries', '电子设计（Altium Designer）：原理图、电路板（全部图层）、元件符号库和封装库'), viewer: 'drawings/dxf', ext: ['schdoc', 'pcbdoc', 'schlib', 'pcblib'] },
+  { name: t('Electronics (EAGLE, Fusion 360 Electronics): boards, schematics with every sheet, libraries', '电子设计（EAGLE、Fusion 360 Electronics）：电路板、原理图（全部图页）、元件库'), viewer: 'drawings/dxf', ext: ['brd', 'sch', 'lbr'] },
   { name: t('Circuit boards: Gerber layers (RS-274X / X2) and Excellon drill files', '电路板：Gerber 图层（RS-274X / X2）和 Excellon 钻孔文件'), viewer: 'drawings/dxf', ext: ['gbr', 'gtl', 'gbl', 'gto', 'gts', 'drl'] },
   { name: t('Autodesk DWF / DWFx (shared drawings): DWFx sheets in full, DWF sheet previews', 'Autodesk DWF / DWFx（发布的图纸）：DWFx 完整显示，DWF 显示各图纸预览'), viewer: ['drawings/cadinfo', 'words/fixed'], ext: ['dwf', 'dwfx'] },
   { name: t('3D models', '3D 模型'), viewer: 'drawings/model', ext: ['stl', 'obj', 'ply', 'glb', 'gltf', '3mf', 'fbx', '3ds', 'dae', 'wrl', 'usdz', 'amf'] },
   { name: t('Point clouds: laser scans, drone and survey (LAS, PCD, XYZ)', '点云：激光扫描、无人机和测量（LAS、PCD、XYZ）'), viewer: 'drawings/model', ext: ['las', 'pcd', 'xyz'] },
   { name: t('CAD & BIM models', 'CAD 和 BIM 模型'), viewer: 'drawings/model', ext: ['step', 'stp', 'iges', 'igs', 'brep', 'ifc'] },
   { name: t('Maps: Google Earth (KML, KMZ), GPS tracks (GPX), GeoJSON, Shapefiles', '地图：Google Earth（KML、KMZ）、GPS 轨迹（GPX）、GeoJSON、Shapefile'), viewer: 'drawings/map', ext: ['kml', 'kmz', 'gpx', 'geojson', 'shp'] },
+  { name: t('Closed electronics formats (what they are + how to open): OrCAD Capture, Allegro, PADS, EAGLE before 6, KiCad 5 schematics', '封闭的电子设计格式（说明 + 打开方式）：OrCAD Capture、Allegro、PADS、EAGLE 6 以前、KiCad 5 原理图'), viewer: 'drawings/cadinfo', ext: ['dsn', 'olb', 'opj', 'dra', 'psm', 'pcb'] },
   { name: t('CAD programs (preview picture + how to open): SolidWorks, Inventor, Revit, SketchUp, Rhino, MicroStation, CATIA, 3ds Max, Visio 2003–2010', 'CAD 软件（预览图 + 打开方式）：SolidWorks、Inventor、Revit、SketchUp、Rhino、MicroStation、CATIA、3ds Max、Visio 2003–2010'), viewer: 'drawings/cadinfo', ext: ['sldprt', 'sldasm', 'slddrw', 'ipt', 'iam', 'idw', 'rvt', 'rfa', 'skp', '3dm', 'dgn', 'catpart', 'catproduct', 'max', 'vsd'] },
   { name: t('Diagrams', '图表'), viewer: ['drawings/preview', 'drawings/mindmap'], ext: ['vsdx', 'odg', 'xmind'] },
 ];
@@ -113,6 +115,7 @@ function codeGroups(root) {
     'General purpose': t('Programming', '编程语言'),
     'No highlighter yet': t('Programming', '编程语言'),
     'Industrial / engineering': t('Industrial & engineering', '工业和工程'),
+    Electronics: t('Electronics: SPICE netlists, IBIS models, IPC-D-356 test netlists, Altium project files', '电子设计：SPICE 网表、IBIS 模型、IPC-D-356 测试网表、Altium 工程文件'),
     'Shell / scripts': t('Scripts', '脚本'),
     'Data / config': t('Data & settings', '数据和配置'),
   };
