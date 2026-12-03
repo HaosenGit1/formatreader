@@ -62,6 +62,12 @@ export async function buildKicadBytes(bytes: Uint8Array, report: Report): Promis
   return buildKicad(bytes);
 }
 
+export async function buildAltiumBytes(bytes: Uint8Array, report: Report): Promise<Built> {
+  report('parse');
+  const { buildAltium } = await import('./altium');
+  return buildAltium(bytes);
+}
+
 export async function buildDwgBytes(bytes: Uint8Array, report: Report): Promise<Built> {
   report('dwg');
   const [{ readDwg }, { dwgToDxf }] = await Promise.all([import('./dwg-engine'), import('./dwg')]);

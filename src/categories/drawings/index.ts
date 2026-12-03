@@ -32,6 +32,8 @@ export const drawingsViewers: ViewerEntry[] = [
       (/^(plt|hpgl|hgl|hpg|plo)$/.test(ext) && looksHpgl(text(head, 2048))) ||
       // KiCad schematics, boards and libraries (S-expression text, checked by content).
       (/^(kicad_sch|kicad_pcb|kicad_sym|kicad_mod)$/.test(ext) && /^\s*\((kicad_sch|kicad_pcb|kicad_symbol_lib|footprint|module)\b/.test(text(head, 200))) ||
+      // Altium Designer schematics, boards and libraries (compound files, or the ASCII schematic).
+      (/^(schdoc|schlib|pcbdoc|pcblib)$/.test(ext) && ((head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0) || /^\|?HEADER=Protel for Windows/.test(text(head, 100)))) ||
       // Circuit boards: Gerber layers and Excellon drill files (checked by content).
       (GERBER_EXT.test(ext) && (looksGerber(text(head, 8192)) || looksExcellon(text(head, 8192)))),
     load: () => import('./dxf/view'),

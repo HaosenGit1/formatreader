@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { Built, Label, Poly } from '../../src/categories/drawings/dxf/build';
-import { arc3, buildKicad, parseSexpr } from '../../src/categories/drawings/dxf/kicad';
+import { buildKicad, parseSexpr } from '../../src/categories/drawings/dxf/kicad';
+import { arc3 } from '../../src/categories/drawings/dxf/eda-draw';
 
 const sample = (name: string) => buildKicad(new Uint8Array(readFileSync(join(process.cwd(), 'samples/drawings', name))));
 const fromText = (s: string) => buildKicad(new TextEncoder().encode(s));

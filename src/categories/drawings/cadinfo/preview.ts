@@ -120,9 +120,13 @@ export async function bestPreview(bytes: Uint8Array): Promise<Found | null> {
   const isOle = bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0;
   if (isOle) {
     try {
-      const CFB = await import('cfb');
-      const doc = CFB.read(bytes, { type: 'array' });
-      for (const entry of doc.FileIndex) if (entry.type === 2 && entry.content?.length) found.push(...(await findPreviews(Uint8Array.from(entry.content as ArrayLike<number>))));
+      const { readOle } = await import('../dxf/ole');
+      const doc = readOle(bytes);
+      for (const path of doc.paths) {
+        if (path.endsWith('/')) continue;
+        const data = doc.read(path.slice(path.indexOf('/') + 1));
+        if (data?.length) found.push(...(await findPreviews(data)));
+      }
     } catch {
       /* fall back to a raw scan */
     }
