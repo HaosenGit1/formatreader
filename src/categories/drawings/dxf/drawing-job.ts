@@ -56,6 +56,12 @@ export async function buildGerberBytes(bytes: Uint8Array, report: Report, name?:
   return buildGerber(bytes, name);
 }
 
+export async function buildKicadBytes(bytes: Uint8Array, report: Report): Promise<Built> {
+  report('parse');
+  const { buildKicad } = await import('./kicad');
+  return buildKicad(bytes);
+}
+
 export async function buildDwgBytes(bytes: Uint8Array, report: Report): Promise<Built> {
   report('dwg');
   const [{ readDwg }, { dwgToDxf }] = await Promise.all([import('./dwg-engine'), import('./dwg')]);

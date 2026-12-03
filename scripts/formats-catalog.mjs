@@ -49,6 +49,7 @@ const IMAGES = [
 const DRAWINGS = [
   { name: t('CAD drawings: layers, layouts, hatches, measure, find text, print', 'CAD 图纸：图层、布局、填充、测量、查找文字、打印'), viewer: 'drawings/dxf', ext: ['dwg', 'dxf'] },
   { name: t('Plotter files (HP-GL, HP-GL/2): engineering prints, cutters, CNC', '绘图仪文件（HP-GL、HP-GL/2）：工程打印、刻字机、数控'), viewer: 'drawings/dxf', ext: ['plt'] },
+  { name: t('Electronics (KiCad): schematics, circuit boards with every layer, symbol and footprint libraries', '电子设计（KiCad）：原理图、电路板（全部图层）、元件符号库和封装库'), viewer: 'drawings/dxf', ext: ['kicad_sch', 'kicad_pcb', 'kicad_sym', 'kicad_mod'] },
   { name: t('Circuit boards: Gerber layers (RS-274X / X2) and Excellon drill files', '电路板：Gerber 图层（RS-274X / X2）和 Excellon 钻孔文件'), viewer: 'drawings/dxf', ext: ['gbr', 'gtl', 'gbl', 'gto', 'gts', 'drl'] },
   { name: t('Autodesk DWF / DWFx (shared drawings): DWFx sheets in full, DWF sheet previews', 'Autodesk DWF / DWFx（发布的图纸）：DWFx 完整显示，DWF 显示各图纸预览'), viewer: ['drawings/cadinfo', 'words/fixed'], ext: ['dwf', 'dwfx'] },
   { name: t('3D models', '3D 模型'), viewer: 'drawings/model', ext: ['stl', 'obj', 'ply', 'glb', 'gltf', '3mf', 'fbx', '3ds', 'dae', 'wrl', 'usdz', 'amf'] },

@@ -30,6 +30,8 @@ export const drawingsViewers: ViewerEntry[] = [
       ((format?.id === 'dxf' || ext === 'dxf') && /(^|\n)\s*0\s*\r?\n\s*SECTION|^AutoCAD Binary DXF/.test(text(head))) ||
       // HP-GL plot files (a gnuplot script can also be called .plt: checked by content).
       (/^(plt|hpgl|hgl|hpg|plo)$/.test(ext) && looksHpgl(text(head, 2048))) ||
+      // KiCad schematics, boards and libraries (S-expression text, checked by content).
+      (/^(kicad_sch|kicad_pcb|kicad_sym|kicad_mod)$/.test(ext) && /^\s*\((kicad_sch|kicad_pcb|kicad_symbol_lib|footprint|module)\b/.test(text(head, 200))) ||
       // Circuit boards: Gerber layers and Excellon drill files (checked by content).
       (GERBER_EXT.test(ext) && (looksGerber(text(head, 8192)) || looksExcellon(text(head, 8192)))),
     load: () => import('./dxf/view'),

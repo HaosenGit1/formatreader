@@ -26,11 +26,13 @@ const byExt = new Map();
 for (const c of cats)
   for (const g of c.groups)
     for (const e of g.ext) {
-      if (!/^[a-z0-9]{1,10}$/.test(e)) continue;
+      if (!/^[a-z0-9_]{1,10}$/.test(e)) continue;
       if (!byExt.has(e)) byExt.set(e, { cat: c, groups: [] });
       byExt.get(e).groups.push(g);
     }
 const exts = [...byExt.keys()].sort();
+/** The page's address. The site's short addresses (/open/dwg) cover letters and digits; others (kicad_pcb) keep .html. */
+const openPath = (e) => (/^[a-z0-9]+$/.test(e) ? `/open/${e}` : `/open/${e}.html`);
 
 /** Extensions that are another name for a described format. */
 const ALIAS = { jpeg: 'jpg', heif: 'heic', tif: 'tiff', stp: 'step', igs: 'iges', xlsm: 'xlsx', xltx: 'xlsx', docm: 'docx', dotx: 'docx', dotm: 'docx', pptm: 'pptx', ppsx: 'pptx', potx: 'pptx', mhtml: 'mht', sqlite3: 'sqlite', db: 'sqlite', bai: 'bai2', mt940: '940', qfx: 'ofx', qbo: 'ofx', m4v: 'mp4', '3g2': '3gp', tgz: 'gz' };
@@ -213,7 +215,7 @@ for (const ext of exts) {
       ${guide?.tip ? `<p class="small">Tip: ${esc(guide.tip)}</p>` : ''}
       <h2>Questions</h2>
       <dl>${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl>
-      ${related.length ? `<h2>Related formats</h2><ul class="exts">${related.map((e) => `<li><a href="/open/${e}">.${esc(e)}</a></li>`).join('')}</ul>` : ''}
+      ${related.length ? `<h2>Related formats</h2><ul class="exts">${related.map((e) => `<li><a href="${openPath(e)}">.${esc(e)}</a></li>`).join('')}</ul>` : ''}
       <p class="small"><a href="/open/">See all ${exts.length} formats FormatReader opens</a></p>`;
   const jsonld = [
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
@@ -224,7 +226,7 @@ for (const ext of exts) {
     ] },
     { '@context': 'https://schema.org', ...APP },
   ];
-  writeFileSync(join(dist, 'open', `${ext}.html`), page({ path: `/open/${ext}`, title, description, body, jsonld }));
+  writeFileSync(join(dist, 'open', `${ext}.html`), page({ path: openPath(ext), title, description, body, jsonld }));
   all.push({ ext, what, cat: cat.name.en, catId: cat.id });
 }
 
@@ -261,7 +263,7 @@ for (const ext of converts) {
       ${what ? `<h2>What is a ${esc(UP(ext))} file?</h2><p>${esc(what)}</p>` : ''}
       <h2>Questions</h2>
       <dl>${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl>
-      <p class="small"><a href="/open/${ext}">More about ${esc(UP(ext))} files</a> · <a href="/convert/">Other formats to PDF</a></p>`;
+      <p class="small"><a href="${openPath(ext)}">More about ${esc(UP(ext))} files</a> · <a href="/convert/">Other formats to PDF</a></p>`;
   const jsonld = [
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
     { '@context': 'https://schema.org', '@type': 'HowTo', name: `How to convert ${UP(ext)} to PDF`, totalTime: 'PT1M', tool: [{ '@type': 'HowToTool', name: 'A web browser' }], step: [
@@ -294,12 +296,12 @@ const indexBody = `
       <h1>Every format FormatReader opens</h1>
       <p class="answer">${exts.length} file formats — documents, spreadsheets, CAD drawings, 3D models, maps, images, video, audio, archives, code and more — open free in your browser. Nothing is uploaded, and it works offline.</p>
       <a class="cta" href="/">Open a file now</a>
-      <div class="az">${letters.map((l) => `<h2>${l.toUpperCase()}</h2><ul class="exts">${exts.filter((e) => (/[a-z]/.test(e[0]) ? e[0] : '#') === l).map((e) => `<li><a href="/open/${e}">.${esc(e)}</a></li>`).join('')}</ul>`).join('')}</div>`;
+      <div class="az">${letters.map((l) => `<h2>${l.toUpperCase()}</h2><ul class="exts">${exts.filter((e) => (/[a-z]/.test(e[0]) ? e[0] : '#') === l).map((e) => `<li><a href="${openPath(e)}">.${esc(e)}</a></li>`).join('')}</ul>`).join('')}</div>`;
 writeFileSync(join(dist, 'open', 'index.html'), page({ path: '/open/', title: `How to open any file: ${exts.length} formats, free in your browser | FormatReader`, description: `Open ${exts.length} file formats free in your browser — DWG, DXF, XLSX, PDF, EPUB, HEIC, MKV, KMZ, STEP and more. Nothing is uploaded; works offline.`, body: indexBody, jsonld: [{ '@context': 'https://schema.org', ...APP }] }));
 
 // ---------------------------------------------------------------- sitemap, robots, llms.txt
 const today = new Date().toISOString().slice(0, 10);
-const urls = ['/', '/formats.html', '/convert/', ...converts.map((e) => `/convert/${e}-to-pdf`), '/open/', ...exts.map((e) => `/open/${e}`)];
+const urls = ['/', '/formats.html', '/convert/', ...converts.map((e) => `/convert/${e}-to-pdf`), '/open/', ...exts.map(openPath)];
 writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(
@@ -326,7 +328,7 @@ ${FEATURES.map((f) => `- ${f}`).join('\n')}
 ${converts.map((e) => `- [${e.toUpperCase()} to PDF](${SITE}/convert/${e}-to-pdf): ${pdfNote(e, byExt.get(e).cat.id)}`).join('\n')}
 
 ## Formats
-${all.map((f) => `- [.${f.ext}](${SITE}/open/${f.ext}): ${f.what.replace(/\s+/g, ' ')}`).join('\n')}
+${all.map((f) => `- [.${f.ext}](${SITE}${openPath(f.ext)}): ${f.what.replace(/\s+/g, ' ')}`).join('\n')}
 `,
 );
 console.log(`✓ search pages: ${exts.length} formats, ${converts.length} to-PDF pages, sitemap (${urls.length} URLs), robots.txt, llms.txt`);
