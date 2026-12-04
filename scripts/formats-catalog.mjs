@@ -52,6 +52,7 @@ const DRAWINGS = [
   { name: t('Electronics (KiCad): schematics, circuit boards with every layer, symbol and footprint libraries', '电子设计（KiCad）：原理图、电路板（全部图层）、元件符号库和封装库'), viewer: 'drawings/dxf', ext: ['kicad_sch', 'kicad_pcb', 'kicad_sym', 'kicad_mod'] },
   { name: t('Electronics (Altium Designer): schematics, circuit boards with every layer, symbol and footprint libraries', '电子设计（Altium Designer）：原理图、电路板（全部图层）、元件符号库和封装库'), viewer: 'drawings/dxf', ext: ['schdoc', 'pcbdoc', 'schlib', 'pcblib'] },
   { name: t('Electronics (EAGLE, Fusion 360 Electronics): boards, schematics with every sheet, libraries', '电子设计（EAGLE、Fusion 360 Electronics）：电路板、原理图（全部图页）、元件库'), viewer: 'drawings/dxf', ext: ['brd', 'sch', 'lbr'] },
+  { name: t('Electronics (EasyEDA Pro projects; EasyEDA Standard “EasyEDA Source” .json): every schematic sheet and board', '电子设计（嘉立创 EDA / EasyEDA 专业版工程；标准版导出的 .json 源文件）：全部原理图图页和电路板'), viewer: 'drawings/dxf', ext: ['epro'] },
   { name: t('Circuit boards: Gerber layers (RS-274X / X2) and Excellon drill files', '电路板：Gerber 图层（RS-274X / X2）和 Excellon 钻孔文件'), viewer: 'drawings/dxf', ext: ['gbr', 'gtl', 'gbl', 'gto', 'gts', 'drl'] },
   { name: t('Autodesk DWF / DWFx (shared drawings): DWFx sheets in full, DWF sheet previews', 'Autodesk DWF / DWFx（发布的图纸）：DWFx 完整显示，DWF 显示各图纸预览'), viewer: ['drawings/cadinfo', 'words/fixed'], ext: ['dwf', 'dwfx'] },
   { name: t('3D models', '3D 模型'), viewer: 'drawings/model', ext: ['stl', 'obj', 'ply', 'glb', 'gltf', '3mf', 'fbx', '3ds', 'dae', 'wrl', 'usdz', 'amf'] },

@@ -15,6 +15,9 @@ const CAD_EXT = new Set(['dwf', 'skp', 'sldprt', 'sldasm', 'slddrw', 'ipt', 'iam
 /** Shared with EAGLE (XML, drawn in full): only the other programs' files get the info page. */
 const CAD_EXT_NOT_EAGLE = new Set(['brd', 'sch', 'lbr']);
 
+/** EasyEDA Standard's JSON: an editor version and a document type near the top. */
+const looksEasyeda = (t: string) => /^\s*\{/.test(t) && /"editorVersion"\s*:/.test(t) && /"docType"\s*:/.test(t);
+
 const text = (head: Uint8Array, n = 4096) => new TextDecoder('latin1').decode(head.subarray(0, n));
 
 export const drawingsViewers: ViewerEntry[] = [
@@ -38,6 +41,9 @@ export const drawingsViewers: ViewerEntry[] = [
       (/^(schdoc|schlib|pcbdoc|pcblib)$/.test(ext) && ((head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0) || /^\|?HEADER=Protel for Windows/.test(text(head, 100)))) ||
       // EAGLE / Fusion 360 Electronics boards, schematics and libraries (XML, checked by content).
       (/^(brd|sch|lbr)$/.test(ext) && /<eagle[\s>]/.test(text(head, 1024))) ||
+      // EasyEDA Standard schematics, boards and libraries ("EasyEDA Source", JSON; checked by content).
+      (ext === 'json' && looksEasyeda(text(head, 8192))) ||
+      (ext === 'epro' && head[0] === 0x50 && head[1] === 0x4b) ||
       // Circuit boards: Gerber layers and Excellon drill files (checked by content).
       (GERBER_EXT.test(ext) && (looksGerber(text(head, 8192)) || looksExcellon(text(head, 8192)))),
     load: () => import('./dxf/view'),

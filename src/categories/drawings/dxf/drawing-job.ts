@@ -74,6 +74,16 @@ export async function buildEagleBytes(bytes: Uint8Array, report: Report, name?: 
   return buildEagle(bytes, name);
 }
 
+export async function buildEasyedaBytes(bytes: Uint8Array, report: Report): Promise<Built> {
+  report('parse');
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+    const { buildEasyedaPro } = await import('./easyeda-pro');
+    return buildEasyedaPro(bytes);
+  }
+  const { buildEasyeda } = await import('./easyeda');
+  return buildEasyeda(bytes);
+}
+
 export async function buildDwgBytes(bytes: Uint8Array, report: Report): Promise<Built> {
   report('dwg');
   const [{ readDwg }, { dwgToDxf }] = await Promise.all([import('./dwg-engine'), import('./dwg')]);

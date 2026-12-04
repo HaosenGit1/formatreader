@@ -1,0 +1,84 @@
+{
+ "editorVersion": "6.5.40",
+ "docType": "5",
+ "title": "Sensor board",
+ "description": "",
+ "colors": {},
+ "schematics": [
+  {
+   "docType": "1",
+   "title": "Main",
+   "description": "",
+   "dataStr": {
+    "head": {
+     "docType": "1",
+     "editorVersion": "6.5.40",
+     "c_para": {},
+     "x": "0",
+     "y": "0"
+    },
+    "canvas": "CA~1000~1000~#FFFFFF~yes~#CCCCCC~5~1000~1000~line~5~pixel~5~0~0",
+    "shape": [
+     "LIB~430~300~package`SOT-563`spicePre`U`~0~0~gge10~~~0~gge11~yes~yes~~~#@$T~P~400~278~0~#000080~Arial~~~~~comment~U1~1~start~gge1~0~pinpart#@$T~N~440~278~0~#000080~Arial~~~~~comment~TMP102~1~start~gge2~0~pinpart#@$R~400~280~~~60~40~#880000~1~0~#FFFFFF~gge3~0~#@$P~show~0~5~380~290~180~gge4~0^^380~290^^M 390 290 h -10~#880000^^1~393~293~0~V+~start~~~#0000FF^^1~385~289~0~5~end~~~#0000FF^^0~380~290^^0~M 380 290#@$P~show~0~6~380~300~180~gge5~0^^380~300^^M 390 300 h -10~#880000^^1~393~303~0~SDA~start~~~#0000FF^^1~385~299~0~6~end~~~#0000FF^^0~380~300^^0~M 380 300#@$P~show~0~1~380~310~180~gge6~0^^380~310^^M 390 310 h -10~#880000^^1~393~313~0~SCL~start~~~#0000FF^^1~385~309~0~1~end~~~#0000FF^^0~380~310^^0~M 380 310#@$P~show~0~2~480~290~0~gge7~0^^480~290^^M 470 290 h 10~#880000^^1~467~293~0~GND~end~~~#0000FF^^1~475~289~0~2~start~~~#0000FF^^0~480~290^^0~M 480 290#@$P~show~0~3~480~300~0~gge8~0^^480~300^^M 470 300 h 10~#880000^^1~467~303~0~ALERT~end~~~#0000FF^^1~475~299~0~3~start~~~#0000FF^^0~480~300^^0~M 480 300#@$P~show~0~4~480~310~0~gge9~0^^480~310^^M 470 310 h 10~#880000^^1~467~313~0~ADD0~end~~~#0000FF^^1~475~309~0~4~start~~~#0000FF^^0~480~310^^0~M 480 310",
+     "LIB~320~280~package`0603`spicePre`R`~0~0~gge17~~~0~gge18~yes~yes~~~#@$T~P~328~278~0~#000080~Arial~~~~~comment~R1~1~start~gge12~0~pinpart#@$T~N~328~288~0~#000080~Arial~~~~~comment~4.7k~1~start~gge13~0~pinpart#@$R~316~270~~~8~20~#880000~1~0~#FFFFFF~gge14~0~#@$P~show~0~1~320~260~270~gge15~0^^320~260^^M 320 270 v -10~#880000^^0~320~273~0~1~start~~~#0000FF^^1~320~264~0~1~end~~~#0000FF^^0~320~260^^0~M 320 260#@$P~show~0~2~320~300~90~gge16~0^^320~300^^M 320 290 v 10~#880000^^0~320~287~0~2~start~~~#0000FF^^1~320~294~0~2~end~~~#0000FF^^0~320~300^^0~M 320 300",
+     "LIB~360~310~package`0603`spicePre`C`~0~0~gge25~~~0~gge26~yes~yes~~~#@$T~P~366~308~0~#000080~Arial~~~~~comment~C1~1~start~gge19~0~pinpart#@$T~N~366~318~0~#000080~Arial~~~~~comment~100nF~1~start~gge20~0~pinpart#@$PL~354 308 366 308~#880000~1~0~none~gge21~0#@$PL~354 312 366 312~#880000~1~0~none~gge22~0#@$P~show~0~1~360~290~270~gge23~0^^360~290^^M 360 300 v -10~#880000^^0~360~303~0~1~start~~~#0000FF^^1~360~294~0~1~end~~~#0000FF^^0~360~290^^0~M 360 290#@$P~show~0~2~360~330~90~gge24~0^^360~330^^M 360 320 v 10~#880000^^0~360~317~0~2~start~~~#0000FF^^1~360~324~0~2~end~~~#0000FF^^0~360~330^^0~M 360 330",
+     "LIB~230~305~package`HDR1X3`spicePre`J`~0~0~gge33~~~0~gge34~yes~yes~~~#@$T~P~220~288~0~#000080~Arial~~~~~comment~J1~1~start~gge27~0~pinpart#@$T~N~220~340~0~#000080~Arial~~~~~comment~Header 3~1~start~gge28~0~pinpart#@$R~220~292~~~20~36~#880000~1~0~#FFFFFF~gge29~0~#@$P~show~0~1~260~300~0~gge30~0^^260~300^^M 250 300 h 10~#880000^^0~247~303~0~1~end~~~#0000FF^^1~255~299~0~1~start~~~#0000FF^^0~260~300^^0~M 260 300#@$P~show~0~2~260~310~0~gge31~0^^260~310^^M 250 310 h 10~#880000^^0~247~313~0~2~end~~~#0000FF^^1~255~309~0~2~start~~~#0000FF^^0~260~310^^0~M 260 310#@$P~show~0~3~260~320~0~gge32~0^^260~320^^M 250 320 h 10~#880000^^0~247~323~0~3~end~~~#0000FF^^1~255~319~0~3~start~~~#0000FF^^0~260~320^^0~M 260 320",
+     "F~part_netLabel_VCC~340~250~0~gge37~~0^^340~250^^3V3~#000000~332~237~0~start~1~Times New Roman~9pt~flag_gge38^^PL~340 250 340 240~#000000~1~0~transparent~gge35~0^^PL~335 240 345 240~#000000~1~0~transparent~gge36~0",
+     "W~340 250 340 290 380 290~#008800~1~0~none~gge39~0",
+     "W~320 260 340 260~#008800~1~0~none~gge40~0",
+     "J~340~260~2.5~#CC0000~gge41~0",
+     "W~260 300 380 300~#008800~1~0~none~gge42~0",
+     "J~320~300~2.5~#CC0000~gge43~0",
+     "W~260 310 380 310~#008800~1~0~none~gge44~0",
+     "J~360~290~2.5~#CC0000~gge45~0",
+     "F~part_netLabel_gnD~360~330~0~gge50~~0^^360~330^^GND~#000000~352~356~0~start~1~Times New Roman~9pt~flag_gge51^^PL~360 330 360 340~#000000~1~0~transparent~gge46~0^^PL~351 340 369 340~#000000~1~0~transparent~gge47~0^^PL~354 342 366 342~#000000~1~0~transparent~gge48~0^^PL~357 344 363 344~#000000~1~0~transparent~gge49~0",
+     "W~480 290 500 290 500 330~#008800~1~0~none~gge52~0",
+     "W~480 310 500 310~#008800~1~0~none~gge53~0",
+     "J~500~310~2.5~#CC0000~gge54~0",
+     "F~part_netLabel_gnD~500~330~0~gge59~~0^^500~330^^GND~#000000~492~356~0~start~1~Times New Roman~9pt~flag_gge60^^PL~500 330 500 340~#000000~1~0~transparent~gge55~0^^PL~491 340 509 340~#000000~1~0~transparent~gge56~0^^PL~494 342 506 342~#000000~1~0~transparent~gge57~0^^PL~497 344 503 344~#000000~1~0~transparent~gge58~0",
+     "W~260 320 270 320 270 340~#008800~1~0~none~gge61~0",
+     "F~part_netLabel_gnD~270~340~0~gge66~~0^^270~340^^GND~#000000~262~366~0~start~1~Times New Roman~9pt~flag_gge67^^PL~270 340 270 350~#000000~1~0~transparent~gge62~0^^PL~261 350 279 350~#000000~1~0~transparent~gge63~0^^PL~264 352 276 352~#000000~1~0~transparent~gge64~0^^PL~267 354 273 354~#000000~1~0~transparent~gge65~0",
+     "O~480~300~gge68~M 476 296 L 484 304 M 484 296 L 476 304~#FF0000~0",
+     "N~275~300~0~#000080~SDA~gge69~start~277~298~Times New Roman~7pt~0",
+     "N~275~310~0~#000080~SCL~gge70~start~277~308~Times New Roman~7pt~0",
+     "T~L~220~380~0~#000080~Arial~9pt~~~~comment~Temperature sensor board (I2C address 0x48)~1~start~gge71~0~pinpart"
+    ],
+    "BBox": {
+     "x": 200,
+     "y": 240,
+     "width": 320,
+     "height": 160
+    },
+    "colors": {}
+   }
+  },
+  {
+   "docType": "1",
+   "title": "Notes",
+   "description": "",
+   "dataStr": {
+    "head": {
+     "docType": "1",
+     "editorVersion": "6.5.40",
+     "c_para": {},
+     "x": "0",
+     "y": "0"
+    },
+    "canvas": "CA~1000~1000~#FFFFFF~yes~#CCCCCC~5~1000~1000~line~5~pixel~5~0~0",
+    "shape": [
+     "T~L~220~260~0~#000080~Arial~12pt~~~~comment~Assembly notes~1~start~gge72~0~pinpart",
+     "T~L~220~280~0~#000080~Arial~9pt~~~~comment~Fit C1 close to U1 pin 5.~1~start~gge73~0~pinpart",
+     "F~part_netLabel_VCC~260~320~0~gge76~~0^^260~320^^3V3~#000000~252~307~0~start~1~Times New Roman~9pt~flag_gge77^^PL~260 320 260 310~#000000~1~0~transparent~gge74~0^^PL~255 310 265 310~#000000~1~0~transparent~gge75~0",
+     "F~part_netLabel_gnD~300~320~0~gge82~~0^^300~320^^GND~#000000~292~346~0~start~1~Times New Roman~9pt~flag_gge83^^PL~300 320 300 330~#000000~1~0~transparent~gge78~0^^PL~291 330 309 330~#000000~1~0~transparent~gge79~0^^PL~294 332 306 332~#000000~1~0~transparent~gge80~0^^PL~297 334 303 334~#000000~1~0~transparent~gge81~0"
+    ],
+    "BBox": {
+     "x": 200,
+     "y": 240,
+     "width": 320,
+     "height": 160
+    },
+    "colors": {}
+   }
+  }
+ ]
+}

@@ -3,7 +3,7 @@ export const VIEWER_LABELS: Record<string, { en: string; zh: string; ext: string
   'images/anim': { en: 'Animations (Lottie, Flash)', zh: '动画（Lottie、Flash）', ext: '.json .lottie .tgs .swf' },
   'images/metafile': { en: 'Windows vector pictures', zh: 'Windows 矢量图', ext: '.emf .wmf' },
   'images/photo': { en: 'Images', zh: '图片', ext: '.jpg .png .heic .webp .tiff .psd .raw .exr .dcm …' },
-  'drawings/dxf': { en: 'CAD drawings, plots & electronics (DWG, DXF, PLT, KiCad, Altium, EAGLE)', zh: 'CAD 图纸、绘图和电子设计文件（DWG、DXF、PLT、KiCad、Altium、EAGLE）', ext: '.dwg .dxf .plt .gbr .drl .kicad_sch .kicad_pcb .schdoc .pcbdoc .brd .sch' },
+  'drawings/dxf': { en: 'CAD drawings, plots & electronics (DWG, DXF, PLT, KiCad, Altium, EAGLE, EasyEDA)', zh: 'CAD 图纸、绘图和电子设计文件（DWG、DXF、PLT、KiCad、Altium、EAGLE、立创 EDA）', ext: '.dwg .dxf .plt .gbr .drl .kicad_sch .kicad_pcb .schdoc .pcbdoc .brd .sch .epro' },
   'drawings/model': { en: '3D models, CAD & point clouds', zh: '3D 模型、CAD 和点云', ext: '.stl .obj .glb .3mf .3ds .dae .usdz .step .ifc .las …' },
   'drawings/preview': { en: 'ODG & Visio', zh: 'ODG 和 Visio', ext: '.odg .vsdx' },
   'drawings/map': { en: 'Maps (Google Earth, GPS, GIS)', zh: '地图（Google Earth、GPS、GIS）', ext: '.kml .kmz .gpx .geojson .shp' },
