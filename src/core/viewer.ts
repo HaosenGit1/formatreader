@@ -43,6 +43,11 @@ export interface OpenContext {
    * back to it (for viewers that only unwrap, like .gz or CBR → CBZ).
    */
   openFile(file: File, options?: { replace?: boolean }): void;
+  /**
+   * Show the file open before (-1) or after (+1) this one in the tab strip, as the ‹ › buttons do
+   * (e.g. after a swipe on a picture). False when there is none in that direction.
+   */
+  step?(by: -1 | 1): boolean;
 }
 
 /** Facts a viewer knows about the file, for the "About this file" panel. */

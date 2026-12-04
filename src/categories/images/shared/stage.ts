@@ -2,7 +2,9 @@
  * Zoom and pan for one picture: mouse wheel / trackpad (zooms around the
  * pointer), drag to move, pinch on touch screens, double-click for 100% / fit,
  * and quarter-turn rotation. Starts fitted to the window and stays fitted when
- * the window changes size, until the visitor zooms.
+ * the window changes size, until the visitor zooms. A quick sideways swipe on
+ * a touch screen, while the picture is fitted, calls `onSwipe` (-1 = to the
+ * previous file, +1 = to the next); zoomed in, the finger moves the picture.
  */
 import { h } from '../../../core/dom';
 
@@ -25,7 +27,7 @@ export interface Stage {
 const MIN = 0.02;
 const MAX = 32;
 
-export function createStage(content: HTMLElement, width: number, height: number, onChange: () => void): Stage {
+export function createStage(content: HTMLElement, width: number, height: number, onChange: () => void, onSwipe?: (by: -1 | 1) => boolean): Stage {
   const inner = h('div', { class: 'ph-inner' }, content);
   const layer = h('div', { class: 'ph-layer' }, inner);
   const element = h('div', { class: 'ph-stage', tabindex: '0' }, layer);
@@ -92,9 +94,12 @@ export function createStage(content: HTMLElement, width: number, height: number,
   // Drag to move; two fingers to pinch.
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch: { dist: number; scale: number } | null = null;
+  // One finger that went down on a fitted picture: may become a swipe to another file.
+  let swipe: { x: number; y: number; at: number } | null = null;
   element.addEventListener('pointerdown', (e) => {
     element.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    swipe = onSwipe && e.pointerType === 'touch' && pointers.size === 1 && fitted ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), scale };
@@ -118,6 +123,17 @@ export function createStage(content: HTMLElement, width: number, height: number,
     apply();
   });
   const up = (e: PointerEvent) => {
+    const start = swipe;
+    swipe = null;
+    if (start && e.type === 'pointerup' && pointers.size === 1) {
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+      if (Math.abs(dx) >= 60 && Math.abs(dx) > 1.5 * Math.abs(dy) && e.timeStamp - start.at < 800) {
+        // Back to fitted first, so the picture is centred when its tab is shown again (or stays here).
+        fit();
+        onSwipe!(dx < 0 ? 1 : -1);
+      }
+    }
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
     if (!pointers.size) element.classList.remove('ph-grabbing');

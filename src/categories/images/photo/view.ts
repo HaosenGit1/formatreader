@@ -69,9 +69,15 @@ export async function open(file: File, ctx: OpenContext): Promise<OpenedView> {
   };
 
   const zoomLabel = h('button', { type: 'button', class: 'ph-zoom', title: s('actual'), onclick: () => stage.actual() }, '100%');
-  const stage = createStage(frame(pic), pic.width, pic.height, () => {
-    zoomLabel.textContent = `${Math.round(stage.scale * 100)}%`;
-  });
+  const stage = createStage(
+    frame(pic),
+    pic.width,
+    pic.height,
+    () => {
+      zoomLabel.textContent = `${Math.round(stage.scale * 100)}%`;
+    },
+    (by) => ctx.step?.(by) ?? false,
+  );
   for (let i = 0; i < (decoded.turns ?? 0); i++) stage.rotate();
 
   // Details panel (filled in the background: EXIF reading never delays the picture).

@@ -449,7 +449,7 @@ export function startApp(categoryViewers: ViewerEntry[]): void {
       stopper.abort();
       closeActive();
     });
-    const ctx: OpenContext = { mount, format, fontScale: () => fontScale, refreshChrome, openFile: (f, o) => openInside(f, o?.replace), progress: loading.set, signal: stopper.signal };
+    const ctx: OpenContext = { mount, format, fontScale: () => fontScale, refreshChrome, openFile: (f, o) => openInside(f, o?.replace), step: stepTab, progress: loading.set, signal: stopper.signal };
 
     let view: OpenedView;
     // Remember what is being opened: if the tab runs out of memory and closes, the next visit says so.
@@ -662,6 +662,14 @@ export function startApp(categoryViewers: ViewerEntry[]): void {
     if (list && on && (on.offsetLeft < list.scrollLeft || on.offsetLeft + on.offsetWidth > list.scrollLeft + list.clientWidth)) list.scrollLeft = on.offsetLeft - 8;
   };
   const tabName = (t: Tab) => (t === active ? current : t.current)?.name ?? t.label;
+
+  /** Show the file open before (-1) or after (+1) the one shown, as ‹ › do. False at either end. */
+  function stepTab(by: -1 | 1): boolean {
+    const to = active ? tabs[tabs.indexOf(active) + by] : undefined;
+    if (!to) return false;
+    activate(to);
+    return true;
+  }
 
   /** ← → Home End move between tabs (the usual tab-list keys); Delete closes one. */
   function tabKeys(e: KeyboardEvent) {
@@ -1110,6 +1118,17 @@ export function startApp(categoryViewers: ViewerEntry[]): void {
       e.preventDefault();
       addText(text);
     }
+  });
+
+  // Looking at a picture, ← → go to the file open before / after it. Other kinds keep their own
+  // arrow keys (pages, seeking); typing, the tab strip and Flash content keep them too.
+  document.addEventListener('keydown', (e) => {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (e.defaultPrevented || current?.entry.category !== 'images' || tabs.length < 2) return;
+    const target = e.target as HTMLElement | null;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    if (target?.closest('.tab-strip, .modal, dialog, [role="dialog"], ruffle-player, ruffle-object, ruffle-embed')) return;
+    if (stepTab(e.key === 'ArrowLeft' ? -1 : 1)) e.preventDefault();
   });
 
   document.addEventListener('keydown', (e) => {
