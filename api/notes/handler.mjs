@@ -7,8 +7,9 @@
  *   - one encrypted blob with the notes (the server has no key for it),
  *   - "wraps": the notes key encrypted by a passkey's PRF secret, so a device
  *     with the same (synced) passkey can open the notes,
- *   - short-lived "links": the notes key encrypted with a one-time code shown on
- *     another device, for devices whose passkey has no PRF.
+ *   - short-lived "links" (QR code, 15 minutes): the notes key encrypted with a secret
+ *     that is only in the QR code, plus the right to add one passkey to the account —
+ *     scanning once adds a device, whatever its passkey can do.
  *
  * Pure request → response logic; the storage is passed in (DynamoDB on AWS,
  * memory in tests and local development). See docs/NOTES.md.
@@ -23,9 +24,9 @@ export const LIMITS = {
   signInsPerIpPerHour: 120,
   writesPerUserPerDay: 5000,
   credentialsPerUser: 20,
-  sessionSeconds: 12 * 3600,
+  sessionSeconds: 30 * 86400, // renewed on every sync, so a device in use stays signed in
   ceremonySeconds: 300,
-  linkSeconds: 600,
+  linkSeconds: 900,
 };
 
 export class ApiError extends Error {
@@ -40,6 +41,8 @@ const b64url = (buf) => Buffer.from(buf).toString('base64url');
 const fromB64url = (s) => new Uint8Array(Buffer.from(s, 'base64url'));
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 const hour = (ms) => new Date(ms).toISOString().slice(0, 13);
+/** A user name: 2–30 letters (any language), digits, _ . -; case-insensitive. */
+export const normalName = (s) => (typeof s === 'string' && /^[\p{L}\p{N}_.-]{2,30}$/u.test(s.trim()) ? s.trim().toLowerCase() : null);
 const isId = (s, max = 512) => typeof s === 'string' && s.length > 0 && s.length <= max && /^[A-Za-z0-9_-]+$/.test(s);
 
 /**
@@ -64,6 +67,13 @@ export function createNotesApi({ store, secret, rpID, origins, now = () => Date.
     return data;
   };
   const session = (uid) => seal('session', { u: uid }, LIMITS.sessionSeconds);
+  const hashAuth = (auth) => createHash('sha256').update(`notes-auth|${auth}`).digest('base64url');
+  const secretBody = (body) => {
+    const name = normalName(body.name);
+    const { salt, auth, wrapped } = body;
+    if (!name || !isId(salt, 64) || typeof auth !== 'string' || auth.length < 20 || auth.length > 100 || typeof wrapped !== 'string' || wrapped.length > LIMITS.wrapChars) throw new ApiError(400, 'bad-secret');
+    return { name, salt, auth, wrapped };
+  };
   const user = (headers) => open('session', headers['x-session']).u;
 
   /** Each sign-in challenge works once. */
@@ -76,7 +86,13 @@ export function createNotesApi({ store, secret, rpID, origins, now = () => Date.
 
   const routes = {
     // ------------------------------------------------------------ passkeys
-    'POST /register/start': async () => {
+    'POST /register/start': async ({ body }) => {
+      // Joining through a scanned QR code: the new passkey goes to the code's account.
+      const link = body.link;
+      if (link !== undefined) {
+        const rec = isId(link, 64) ? await store.getLink(link) : null;
+        if (!rec?.uid || !rec.wrapped) throw new ApiError(404, 'no-link');
+      }
       const userID = randomBytes(16);
       const options = await generateRegistrationOptions({
         rpName: 'FormatReader',
@@ -88,7 +104,7 @@ export function createNotesApi({ store, secret, rpID, origins, now = () => Date.
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
         supportedAlgorithmIDs: [-7, -257],
       });
-      return { options, state: seal('register', { c: options.challenge, u: b64url(userID) }, LIMITS.ceremonySeconds) };
+      return { options, state: seal('register', { c: options.challenge, u: b64url(userID), ...(link ? { l: link } : {}) }, LIMITS.ceremonySeconds) };
     },
     'POST /register/finish': async ({ body, ip }) => {
       const st = open('register', body.state);
@@ -104,8 +120,16 @@ export function createNotesApi({ store, secret, rpID, origins, now = () => Date.
       await freshChallenge(st.c);
       const { id, publicKey, counter, transports } = info.credential;
       if (!isId(id)) throw new ApiError(400, 'bad-credential');
-      await store.putCredential(id, { uid: st.u, publicKey: b64url(publicKey), counter, transports: transports ?? [] });
-      return { token: session(st.u), uid: st.u, cred: id };
+      let uid = st.u;
+      let wrapped;
+      if (st.l) {
+        const rec = await store.takeLink(st.l);
+        if (!rec?.uid || !rec.wrapped) throw new ApiError(404, 'no-link');
+        uid = rec.uid;
+        wrapped = rec.wrapped;
+      }
+      await store.putCredential(id, { uid, publicKey: b64url(publicKey), counter, transports: transports ?? [] });
+      return { token: session(uid), uid, cred: id, ...(wrapped ? { wrapped } : {}) };
     },
     'POST /login/start': async ({ ip }) => {
       await limit(`IP#${ip}#AUTH#${hour(now())}`, LIMITS.signInsPerIpPerHour, 3600);
@@ -141,8 +165,8 @@ export function createNotesApi({ store, secret, rpID, origins, now = () => Date.
     // ------------------------------------------------------------ notes
     'GET /data': async ({ headers }) => {
       const uid = user(headers);
-      const [data, wraps] = await Promise.all([store.getData(uid), store.getWraps(uid)]);
-      return { ver: data?.ver ?? 0, blob: data?.blob ?? null, wraps };
+      const [data, wraps, pass] = await Promise.all([store.getData(uid), store.getWraps(uid), store.getPass(uid)]);
+      return { ver: data?.ver ?? 0, blob: data?.blob ?? null, wraps, hasDay: !!pass, token: session(uid) };
     },
     'PUT /data': async ({ headers, body }) => {
       const uid = user(headers);
@@ -162,21 +186,92 @@ export function createNotesApi({ store, secret, rpID, origins, now = () => Date.
       await store.putWrap(uid, cred, wrapped);
       return {};
     },
+    // A device without the account shows a QR code: it asks for a link …
+    'POST /link/new': async ({ body, ip }) => {
+      if (!isId(body.id, 64)) throw new ApiError(400, 'bad-link');
+      await limit(`IP#${ip}#LN#${day(now())}`, 30, 86400);
+      if (!(await store.newLink(body.id, LIMITS.linkSeconds))) throw new ApiError(409, 'exists');
+      return {};
+    },
+    // … a signed-in device (which scanned it, or shows its own QR code) fills it with the notes key …
     'PUT /link': async ({ headers, body }) => {
       const uid = user(headers);
       const { id, wrapped } = body;
       if (!isId(id, 64) || typeof wrapped !== 'string' || wrapped.length > LIMITS.wrapChars) throw new ApiError(400, 'bad-link');
       await limit(`USER#${uid}#L#${day(now())}`, 50, 86400);
-      await store.putLink(uid, id, wrapped, LIMITS.linkSeconds);
+      if (!(await store.fillLink(id, uid, wrapped, LIMITS.linkSeconds))) throw new ApiError(409, 'not-yours');
       return {};
     },
+    // … and the waiting device sees when it is ready (then adds its passkey with /register).
+    'POST /link/check': async ({ body, ip }) => {
+      if (!isId(body.id, 64)) throw new ApiError(400, 'bad-link');
+      await limit(`IP#${ip}#LC#${hour(now())}`, 1500, 3600);
+      const rec = await store.getLink(body.id);
+      if (!rec) throw new ApiError(404, 'no-link');
+      return { ready: !!(rec.uid && rec.wrapped) };
+    },
+    // A device already signed in (its passkey synced) but without the notes key: the QR link gives it the key.
     'POST /link/take': async ({ headers, body }) => {
       const uid = user(headers);
       if (!isId(body.id, 64)) throw new ApiError(400, 'bad-link');
-      await limit(`USER#${uid}#T#${hour(now())}`, 30, 3600); // guessing codes is pointless anyway (80-bit)
-      const wrapped = await store.takeLink(uid, body.id);
-      if (!wrapped) throw new ApiError(404, 'no-link');
-      return { wrapped };
+      const rec = await store.getLink(body.id);
+      if (!rec?.wrapped || rec.uid !== uid) throw new ApiError(404, 'no-link');
+      await store.takeLink(body.id);
+      return { wrapped: rec.wrapped };
+    },
+    // ---------------------------------------------------- a name + two birthdays
+    // The browser turns the two birthdays (the person who loves you most, the person you love
+    // most) into two keys with slow PBKDF2: one opens the notes key (never sent), the other
+    // proves who you are (`auth`, stored here only as a hash). Works without Face ID.
+    'POST /secret/start': async ({ body, ip }) => {
+      const name = normalName(body.name);
+      await limit(`IP#${ip}#SS#${hour(now())}`, 120, 3600);
+      const uid = name && (await store.getName(name));
+      const pass = uid && (await store.getPass(uid));
+      if (!pass) throw new ApiError(404, 'no-name');
+      return { salt: pass.salt };
+    },
+    'POST /secret/login': async ({ body, ip }) => {
+      const name = normalName(body.name);
+      if (!name || typeof body.auth !== 'string' || body.auth.length > 100) throw new ApiError(400, 'bad-secret');
+      await limit(`IP#${ip}#SL#${hour(now())}`, 60, 3600);
+      const uid = await store.getName(name);
+      const pass = uid && (await store.getPass(uid));
+      if (!pass) throw new ApiError(404, 'no-name');
+      // Wrong birthdays: at most 10 tries per name per day.
+      const fails = `NAME#${name}#FAIL#${day(now())}`;
+      if ((await store.peek(fails)) >= 10) throw new ApiError(429, 'too-many');
+      if (!same(hashAuth(body.auth), pass.auth)) {
+        await store.count(fails, 1e9, 86400);
+        throw new ApiError(401, 'wrong-secret');
+      }
+      return { token: session(uid), uid, wrapped: pass.wrapped, salt: pass.salt, name };
+    },
+    'POST /secret/register': async ({ body, ip }) => {
+      const sec = secretBody(body);
+      await limit(`IP#${ip}#REG#${day(now())}`, LIMITS.registrationsPerIpPerDay, 86400);
+      const uid = randomBytes(16).toString('base64url');
+      if (!(await store.claimName(sec.name, uid))) throw new ApiError(409, 'name-taken');
+      await store.putPass(uid, { name: sec.name, salt: sec.salt, auth: hashAuth(sec.auth), wrapped: sec.wrapped });
+      return { token: session(uid), uid, name: sec.name };
+    },
+    // A signed-in account (Face ID) sets or changes its name and birthdays.
+    'PUT /secret': async ({ headers, body }) => {
+      const uid = user(headers);
+      const sec = secretBody(body);
+      const old = await store.getPass(uid);
+      if (!(await store.claimName(sec.name, uid))) throw new ApiError(409, 'name-taken');
+      if (old?.name && old.name !== sec.name) await store.releaseName(old.name, uid);
+      await store.putPass(uid, { name: sec.name, salt: sec.salt, auth: hashAuth(sec.auth), wrapped: sec.wrapped });
+      return { name: sec.name };
+    },
+    // A device signed in with Face ID that has no notes key yet: the birthdays open it.
+    'POST /secret/get': async ({ headers }) => {
+      const uid = user(headers);
+      await limit(`USER#${uid}#D#${day(now())}`, 20, 86400);
+      const pass = await store.getPass(uid);
+      if (!pass) throw new ApiError(404, 'no-secret');
+      return { wrapped: pass.wrapped, salt: pass.salt, name: pass.name };
     },
     'DELETE /account': async ({ headers }) => {
       await store.deleteUser(user(headers));

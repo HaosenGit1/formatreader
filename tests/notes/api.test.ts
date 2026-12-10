@@ -31,7 +31,7 @@ describe('notes API', () => {
     expect((await call('GET', '/data')).status).toBe(401);
     expect((await call('GET', '/data', undefined, 'forged.token')).status).toBe(401);
     const s = api.sessionFor('alice');
-    expect((await call('GET', '/data', undefined, s)).body).toEqual({ ver: 0, blob: null, wraps: {} });
+    expect((await call('GET', '/data', undefined, s)).body).toMatchObject({ ver: 0, blob: null, wraps: {} });
     // a session made with another secret
     const other = createNotesApi({ store: memoryStore(), secret: 'y'.repeat(40), rpID: 'localhost', origins: [] }).sessionFor('alice');
     expect((await call('GET', '/data', undefined, other)).status).toBe(401);
@@ -81,16 +81,87 @@ describe('notes API', () => {
     expect((await call('GET', '/data', undefined, api.sessionFor('alice'))).body).toMatchObject({ wraps: { credA: 'W' } });
   });
 
-  test('device links: once, same account, 10 minutes', async () => {
+  test('QR links: a new device asks, a signed-in device fills it, it expires', async () => {
     const { call, api, later } = setup();
     const a = api.sessionFor('alice');
-    await call('PUT', '/link', { id: 'code1', wrapped: 'K' }, a);
-    expect((await call('POST', '/link/take', { id: 'code1' }, api.sessionFor('bob'))).status).toBe(404);
-    expect((await call('POST', '/link/take', { id: 'code1' }, a)).body).toEqual({ wrapped: 'K' });
-    expect((await call('POST', '/link/take', { id: 'code1' }, a)).status).toBe(404);
-    await call('PUT', '/link', { id: 'code2', wrapped: 'K' }, a);
+    // the computer shows a QR code: an empty link
+    expect((await call('POST', '/link/new', { id: 'q1' })).status).toBe(200);
+    expect((await call('POST', '/link/new', { id: 'q1' })).status).toBe(409);
+    expect((await call('POST', '/link/check', { id: 'q1' })).body).toEqual({ ready: false });
+    // not ready yet: no passkey can join with it
+    expect((await call('POST', '/register/start', { link: 'q1' })).status).toBe(404);
+    // the phone (signed in) scans it and fills it
+    expect((await call('PUT', '/link', { id: 'q1', wrapped: 'K' }, a)).status).toBe(200);
+    expect((await call('POST', '/link/check', { id: 'q1' })).body).toEqual({ ready: true });
+    // someone else cannot take it over
+    expect((await call('PUT', '/link', { id: 'q1', wrapped: 'X' }, api.sessionFor('mallory'))).status).toBe(409);
+    expect((await call('POST', '/register/start', { link: 'q1' })).status).toBe(200);
+    // a device of the same account takes the key; another account cannot
+    expect((await call('POST', '/link/take', { id: 'q1' }, api.sessionFor('mallory'))).status).toBe(404);
+    expect((await call('POST', '/link/take', { id: 'q1' }, a)).body).toEqual({ wrapped: 'K' });
+    expect((await call('POST', '/link/take', { id: 'q1' }, a)).status).toBe(404);
+    // links expire
+    await call('PUT', '/link', { id: 'q2', wrapped: 'K' }, a);
     later(LIMITS.linkSeconds * 1000 + 1000);
-    expect((await call('POST', '/link/take', { id: 'code2' }, a)).status).toBe(404);
+    expect((await call('POST', '/link/check', { id: 'q2' })).status).toBe(404);
+    expect((await call('POST', '/register/start', { link: 'q2' })).status).toBe(404);
+  });
+
+  const sec = (name: string, auth = 'A'.repeat(43)) => ({ name, salt: 'saltsaltsaltsalt', auth, wrapped: 'W' });
+
+  test('name + two birthdays: sign up without Face ID, then sign in anywhere', async () => {
+    const { call } = setup();
+    const reg = await call('POST', '/secret/register', sec('Xiao_Mi'));
+    expect(reg.status).toBe(200);
+    expect(reg.body.name).toBe('xiao_mi');
+    // names are case-insensitive and taken once
+    expect((await call('POST', '/secret/register', sec('XIAO_MI'))).status).toBe(409);
+    expect((await call('POST', '/secret/start', { name: 'xiao_mi' })).body).toEqual({ salt: 'saltsaltsaltsalt' });
+    expect((await call('POST', '/secret/start', { name: 'nobody' })).status).toBe(404);
+    const ok = await call('POST', '/secret/login', { name: 'Xiao_Mi', auth: 'A'.repeat(43) });
+    expect(ok.body).toMatchObject({ uid: reg.body.uid, wrapped: 'W', salt: 'saltsaltsaltsalt' });
+    expect((await call('GET', '/data', undefined, ok.body.token as string)).status).toBe(200);
+  });
+
+  test('wrong birthdays: 10 tries per name per day, then even the right ones wait', async () => {
+    const { call, later } = setup();
+    await call('POST', '/secret/register', sec('mama'));
+    for (let i = 0; i < 10; i++) expect((await call('POST', '/secret/login', { name: 'mama', auth: 'B'.repeat(43) })).status).toBe(401);
+    expect((await call('POST', '/secret/login', { name: 'mama', auth: 'A'.repeat(43) })).status).toBe(429);
+    later(86400 * 1000);
+    expect((await call('POST', '/secret/login', { name: 'mama', auth: 'A'.repeat(43) })).status).toBe(200);
+  });
+
+  test('a Face ID account adds or changes its name and birthdays; only it can fetch the key', async () => {
+    const { call, api } = setup();
+    const a = api.sessionFor('alice');
+    expect((await call('POST', '/secret/get', {}, a)).status).toBe(404);
+    expect((await call('PUT', '/secret', sec('alice'), a)).body).toEqual({ name: 'alice' });
+    expect((await call('PUT', '/secret', sec('alice'), api.sessionFor('bob'))).status).toBe(409);
+    expect((await call('PUT', '/secret', sec('alice2'), a)).status).toBe(200); // renamed: the old name is free again
+    expect((await call('PUT', '/secret', sec('alice'), api.sessionFor('bob'))).status).toBe(200);
+    expect((await call('POST', '/secret/get', {}, a)).body).toEqual({ wrapped: 'W', salt: 'saltsaltsaltsalt', name: 'alice2' });
+  });
+
+  test('deleting an account frees its name', async () => {
+    const { call } = setup();
+    const reg = await call('POST', '/secret/register', sec('gone'));
+    await call('DELETE', '/account', undefined, reg.body.token as string);
+    expect((await call('POST', '/secret/register', sec('gone'))).status).toBe(200);
+  });
+
+  test('bad names and secrets are refused', async () => {
+    const { call } = setup();
+    for (const name of ['a', 'has space', 'x'.repeat(31), '<b>']) expect((await call('POST', '/secret/register', sec(name))).status).toBe(400);
+    expect((await call('POST', '/secret/register', { ...sec('ok'), auth: 'short' })).status).toBe(400);
+    expect((await call('POST', '/secret/register', sec('张老师'))).status).toBe(200);
+  });
+
+  test('every sync renews the session', async () => {
+    const { call, api } = setup();
+    const res = await call('GET', '/data', undefined, api.sessionFor('alice'));
+    expect(typeof res.body.token).toBe('string');
+    expect((await call('GET', '/data', undefined, res.body.token as string)).status).toBe(200);
   });
 
   test('sign-in steps give a challenge and a sealed state; tampering is refused', async () => {

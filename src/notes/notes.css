@@ -277,6 +277,15 @@
 .nt-code-input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: 600 18px var(--font-mono); letter-spacing: 0.06em; text-align: center; text-transform: uppercase; }
 .nt-code-body .btn { justify-content: center; }
 
+/* sync forms and QR codes */
+.nt-field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.nt-input { padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: 15px var(--font-ui); }
+.nt-input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.nt-code-lead { margin: 0; color: var(--fg); font-size: 14px; line-height: 1.5; }
+.nt-qr { width: 220px; margin: 4px auto 0; padding: 8px; border-radius: 12px; background: #fff; }
+.nt-qr svg { display: block; width: 100%; height: auto; }
+.nt-menu button.primary { color: var(--accent); font-weight: 600; }
+
 /* drop, toast, print */
 .nt-drop { position: fixed; inset: 0; z-index: 50; display: none; place-items: center; background: rgb(10 12 20 / 0.25); backdrop-filter: blur(3px); }
 .nt-drop.on { display: grid; }

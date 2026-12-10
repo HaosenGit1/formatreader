@@ -13,8 +13,16 @@
  *   putData(uid: string, blob: string, expectVer: number): Promise<number>,
  *   getWraps(uid: string): Promise<Record<string, string>>,
  *   putWrap(uid: string, cred: string, wrapped: string): Promise<void>,
- *   putLink(uid: string, id: string, wrapped: string, seconds: number): Promise<void>,
- *   takeLink(uid: string, id: string): Promise<string | null>,
+ *   newLink(id: string, seconds: number): Promise<boolean>,
+ *   fillLink(id: string, uid: string, wrapped: string, seconds: number): Promise<boolean>,
+ *   getLink(id: string): Promise<{ uid?: string, wrapped?: string } | null>,
+ *   takeLink(id: string): Promise<{ uid?: string, wrapped?: string } | null>,
+ *   peek(key: string): Promise<number>,
+ *   getPass(uid: string): Promise<{ name?: string, salt: string, auth?: string, wrapped: string } | null>,
+ *   putPass(uid: string, p: { name: string, salt: string, auth: string, wrapped: string }): Promise<void>,
+ *   getName(name: string): Promise<string | null>,
+ *   claimName(name: string, uid: string): Promise<boolean>,
+ *   releaseName(name: string, uid: string): Promise<void>,
  *   deleteUser(uid: string): Promise<void>,
  * }} Store
  */
@@ -75,15 +83,51 @@ export function memoryStore(now = () => Date.now()) {
     async putWrap(uid, cred, wrapped) {
       put(`USER#${uid}#WRAP#${cred}`, wrapped);
     },
-    async putLink(uid, id, wrapped, seconds) {
-      put(`USER#${uid}#LINK#${id}`, wrapped, seconds);
+    async newLink(id, seconds) {
+      if (live(`LINK#${id}`)) return false;
+      put(`LINK#${id}`, {}, seconds);
+      return true;
     },
-    async takeLink(uid, id) {
-      const w = get(`USER#${uid}#LINK#${id}`);
-      items.delete(`USER#${uid}#LINK#${id}`);
-      return w;
+    async fillLink(id, uid, wrapped, seconds) {
+      const it = live(`LINK#${id}`);
+      if (it && it.value.uid && it.value.uid !== uid) return false;
+      items.set(`LINK#${id}`, { value: { uid, wrapped }, until: it?.until || now() + seconds * 1000 });
+      return true;
+    },
+    async getLink(id) {
+      const v = get(`LINK#${id}`);
+      return v ? { ...v } : null;
+    },
+    async takeLink(id) {
+      const v = get(`LINK#${id}`);
+      items.delete(`LINK#${id}`);
+      return v;
+    },
+    async peek(key) {
+      return get(key) ?? 0;
+    },
+    async getPass(uid) {
+      const v = get(`USER#${uid}#PASS`);
+      return v ? { ...v } : null;
+    },
+    async putPass(uid, p) {
+      put(`USER#${uid}#PASS`, { ...p });
+    },
+    async getName(name) {
+      return get(`NAME#${name}`);
+    },
+    async claimName(name, uid) {
+      const cur = get(`NAME#${name}`);
+      if (cur && cur !== uid) return false;
+      put(`NAME#${name}`, uid);
+      return true;
+    },
+    async releaseName(name, uid) {
+      if (get(`NAME#${name}`) === uid) items.delete(`NAME#${name}`);
     },
     async deleteUser(uid) {
+      const pass = get(`USER#${uid}#PASS`);
+      if (pass?.name && get(`NAME#${pass.name}`) === uid) items.delete(`NAME#${pass.name}`);
       for (const k of [...items.keys()]) {
         if (k.startsWith(`USER#${uid}#CRED#`)) items.delete(`CRED#${k.slice(`USER#${uid}#CRED#`.length)}`);
         if (k.startsWith(`USER#${uid}#`)) items.delete(k);

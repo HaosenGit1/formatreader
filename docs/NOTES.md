@@ -29,18 +29,24 @@ Optional, off until the visitor turns it on. Anyone can use it. Only notes sync:
 page says so on the lock screen, in the Sync menu and at the bottom ("Only notes sync.
 Files open on your device and are never uploaded.").
 
-- **Account = passkey** (Face ID, Touch ID, Windows Hello, a phone). No e-mail, no
-  password. The same passkey locks the page when it is opened again and after 10 minutes
-  away.
-- **End-to-end encrypted.** The first device makes a random AES-256 *notes key* and keeps it
-  in IndexedDB. Notes are encrypted (AES-GCM) before upload; the server stores only the
-  ciphertext and cannot read it.
-- **Other devices** get the notes key in one of two ways:
-  1. *PRF wrap* — the passkey's PRF secret (WebAuthn `prf` extension) encrypts the notes
-     key; a device with the same synced passkey (iCloud Keychain, Google Password
-     Manager…) produces the same secret, so signing in is enough.
-  2. *Link code* — a signed-in device shows a 16-character one-time code (80 bits, valid
-     10 minutes); typing it on the new device hands over the key. For passkeys without PRF.
+- **The account** is light: a name the visitor picks, Face ID (a passkey) where the device has
+  it, and two birthdays — of the person who loves you most and of the person you love most.
+  No e-mail, phone or password. A device stays signed in (30-day session, renewed by every
+  sync), so the page opens straight away; "Lock" locks it until Face ID.
+- **End-to-end encrypted.** The first device makes a random AES-256 *notes key* (IndexedDB).
+  Notes are encrypted (AES-GCM) before upload; the server stores only ciphertext.
+- **Another device** opens the notes in one of these ways:
+  1. *Face ID only* — the passkey's PRF secret wraps the notes key; the same synced passkey
+     (iCloud Keychain, Google Password Manager) opens it without typing anything.
+  2. *Face ID + the two birthdays* — when the passkey gives no PRF secret.
+  3. *Name + the two birthdays* — devices without Face ID. PBKDF2 (600,000 rounds) turns
+     name + birthdays into two keys: one unwraps the notes key (never sent), the other
+     (`auth`) proves the account; the server keeps only its hash. 10 wrong tries per name per
+     day. Birthdays are guessable by people who know you and by whoever holds the database
+     (who would still pay 600,000 rounds per guess) — weaker than a random key, chosen for
+     ease of use.
+  4. *QR code* — a synced phone scans a code shown on the other screen (or the reverse); the
+     secret is only in the URL `#fragment`, and the new device adds its own passkey.
 - **Merging**: per note, the newest change wins; deletions leave a marker for 90 days.
   Writes carry the version read, so two devices never overwrite each other (409 → merge
   again).
@@ -50,10 +56,11 @@ Files open on your device and are never uploaded.").
 | Route | |
 |---|---|
 | `POST /register/start`, `/register/finish` | make a passkey account (≤ 10 per address per day) |
-| `POST /login/start`, `/login/finish` | sign in (≤ 120 per address per hour); returns a 12-hour session |
+| `POST /login/start`, `/login/finish` | sign in (≤ 120 per address per hour); returns a 30-day session (renewed by `GET /data`) |
 | `GET /data`, `PUT /data` | the encrypted notes (≤ 1 MB, ≤ 5,000 writes per account per day) and PRF wraps |
 | `PUT /wrap` | store the notes key wrapped for one of your passkeys |
-| `PUT /link`, `POST /link/take` | one-time device link (10 minutes, taken once) |
+| `POST /secret/start`, `/secret/login`, `/secret/register`, `PUT /secret`, `POST /secret/get` | name + two birthdays (10 wrong tries per name per day) |
+| `POST /link/new`, `PUT /link`, `POST /link/check`, `POST /link/take` | QR links (15 minutes, used once) |
 | `DELETE /account` | remove the account, its passkeys and the synced copy |
 
 Sessions and sign-in states are HMAC-signed tokens (no server sessions); each challenge

@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { webcrypto } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
-import { newCode, normalCode, seal, unseal, unwrapWith, wrapWith } from '../../src/notes/sync';
+import { birthdayKeys, normalName, readLink, seal, unseal, unwrapWith, wrapWith } from '../../src/notes/sync';
 
 const src = (f: string) => readFileSync(join(process.cwd(), 'src/notes', f), 'utf8');
 
@@ -57,10 +57,27 @@ describe('notes encryption', () => {
     await expect(unwrapWith(secret, 'link', w)).rejects.toThrow();
     await expect(unwrapWith(crypto.getRandomValues(new Uint8Array(32)), 'prf-wrap', w)).rejects.toThrow();
   });
-  test('link codes: 16 easy characters, typing mistakes forgiven', () => {
-    const c = newCode();
-    expect(c).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$/);
-    expect(normalCode(c.toLowerCase().replace(/-/g, ' '))).toBe(normalCode(c));
-    expect(normalCode('O0-Il')).toBe('0011');
+  test('two birthdays → an opening key and a separate proof; one wrong digit changes both', async () => {
+    const salt = new Uint8Array(16);
+    const k1 = await birthdayKeys('mama', '1960-03-05', '1988-07-20', salt);
+    const k2 = await birthdayKeys('mama', '1960-03-05', '1988-07-20', salt);
+    const k3 = await birthdayKeys('mama', '1960-03-05', '1988-07-21', salt);
+    expect(k1.auth).toBe(k2.auth);
+    expect(k1.auth).not.toBe(k3.auth);
+    const box = await seal(k1.key, new Uint8Array([1, 2, 3]));
+    expect([...(await unseal(k2.key, box))]).toEqual([1, 2, 3]);
+    await expect(unseal(k3.key, box)).rejects.toThrow();
+    // swapping the two birthdays is a different secret
+    expect((await birthdayKeys('mama', '1988-07-20', '1960-03-05', salt)).auth).not.toBe(k1.auth);
+  }, 20000);
+  test('names: any language, not case-sensitive', () => {
+    expect(normalName(' Xiao_Mi ')).toBe('xiao_mi');
+    expect(normalName('张老师')).toBe('张老师');
+    expect(normalName('a')).toBeNull();
+    expect(normalName('has space')).toBeNull();
+  });
+  test('QR links carry their secret only in the #fragment', () => {
+    expect(readLink('#join=abcdefghijklmnop.qrstuvwxyz012345')).toEqual({ kind: 'join', link: { id: 'abcdefghijklmnop', secret: 'qrstuvwxyz012345' } });
+    expect(readLink('#join=bad')).toBeNull();
   });
 });

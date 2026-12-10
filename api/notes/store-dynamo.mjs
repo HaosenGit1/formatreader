@@ -5,7 +5,9 @@
  *   USER#<uid>       | CRED#<id>     which passkeys an account has
  *   USER#<uid>       | DATA          encrypted notes + version
  *   USER#<uid>       | WRAP#<cred>   notes key, encrypted by that passkey's PRF secret
- *   USER#<uid>       | LINK#<id>     notes key for a device being added (10 minutes)
+ *   USER#<uid>       | PASS          name, salt, hash of the birthdays' auth key, notes key wrapped by the other key
+ *   NAME#<name>      | NAME          which account a user name belongs to
+ *   LINK#<id>        | LINK          QR link: account + notes key for a device being added (15 min)
  *   LIMIT#<key>      | N             rate-limit counter (expires)
  *   ONCE#<key>       | 1             used sign-in challenge (expires)
  * Same behaviour as store-memory.mjs.
@@ -111,15 +113,75 @@ export function dynamoStore(table, now = () => Date.now()) {
     async putWrap(uid, cred, wrapped) {
       await db.send(new PutCommand({ TableName: table, Item: { pk: `USER#${uid}`, sk: `WRAP#${cred}`, wrapped } }));
     },
-    async putLink(uid, id, wrapped, seconds) {
-      await db.send(new PutCommand({ TableName: table, Item: { pk: `USER#${uid}`, sk: `LINK#${id}`, wrapped, ttl: sec() + seconds } }));
+    async newLink(id, seconds) {
+      try {
+        await db.send(new PutCommand({ TableName: table, Item: { pk: `LINK#${id}`, sk: 'LINK', ttl: sec() + seconds }, ConditionExpression: 'attribute_not_exists(pk) OR #t < :now', ExpressionAttributeNames: { '#t': 'ttl' }, ExpressionAttributeValues: { ':now': sec() } }));
+        return true;
+      } catch (e) {
+        if (failed(e)) return false;
+        throw e;
+      }
     },
-    async takeLink(uid, id) {
-      const r = await db.send(new DeleteCommand({ TableName: table, Key: { pk: `USER#${uid}`, sk: `LINK#${id}` }, ReturnValues: 'ALL_OLD' }));
+    async fillLink(id, uid, wrapped, seconds) {
+      try {
+        await db.send(
+          new UpdateCommand({
+            TableName: table,
+            Key: { pk: `LINK#${id}`, sk: 'LINK' },
+            UpdateExpression: 'SET uid = :u, wrapped = :w, #t = if_not_exists(#t, :until)',
+            ConditionExpression: 'attribute_not_exists(uid) OR uid = :u',
+            ExpressionAttributeNames: { '#t': 'ttl' },
+            ExpressionAttributeValues: { ':u': uid, ':w': wrapped, ':until': sec() + seconds },
+          }),
+        );
+        return true;
+      } catch (e) {
+        if (failed(e)) return false;
+        throw e;
+      }
+    },
+    async getLink(id) {
+      const it = await get(`LINK#${id}`, 'LINK');
+      return it && (!it.ttl || it.ttl > sec()) ? { uid: it.uid, wrapped: it.wrapped } : null;
+    },
+    async takeLink(id) {
+      const r = await db.send(new DeleteCommand({ TableName: table, Key: { pk: `LINK#${id}`, sk: 'LINK' }, ReturnValues: 'ALL_OLD' }));
       const it = r.Attributes;
-      return it && (!it.ttl || it.ttl > sec()) ? it.wrapped : null;
+      return it && (!it.ttl || it.ttl > sec()) ? { uid: it.uid, wrapped: it.wrapped } : null;
+    },
+    async peek(key) {
+      const it = await get(`LIMIT#${key}`, 'N');
+      return it && (!it.ttl || it.ttl > sec()) ? (it.n ?? 0) : 0;
+    },
+    async getPass(uid) {
+      const it = await get(`USER#${uid}`, 'PASS');
+      return it ? { name: it.name, salt: it.salt, auth: it.auth, wrapped: it.wrapped } : null;
+    },
+    async putPass(uid, p) {
+      await db.send(new PutCommand({ TableName: table, Item: { pk: `USER#${uid}`, sk: 'PASS', name: p.name, salt: p.salt, auth: p.auth, wrapped: p.wrapped } }));
+    },
+    async getName(name) {
+      return (await get(`NAME#${name}`, 'NAME'))?.uid ?? null;
+    },
+    async claimName(name, uid) {
+      try {
+        await db.send(new PutCommand({ TableName: table, Item: { pk: `NAME#${name}`, sk: 'NAME', uid }, ConditionExpression: 'attribute_not_exists(pk) OR uid = :u', ExpressionAttributeValues: { ':u': uid } }));
+        return true;
+      } catch (e) {
+        if (failed(e)) return false;
+        throw e;
+      }
+    },
+    async releaseName(name, uid) {
+      try {
+        await db.send(new DeleteCommand({ TableName: table, Key: { pk: `NAME#${name}`, sk: 'NAME' }, ConditionExpression: 'uid = :u', ExpressionAttributeValues: { ':u': uid } }));
+      } catch (e) {
+        if (!failed(e)) throw e;
+      }
     },
     async deleteUser(uid) {
+      const pass = await get(`USER#${uid}`, 'PASS');
+      if (pass?.name) await this.releaseName(pass.name, uid);
       for (const it of await userItems(uid, '')) {
         if (it.sk.startsWith('CRED#')) await db.send(new DeleteCommand({ TableName: table, Key: { pk: it.sk, sk: 'CRED' } }));
         await db.send(new DeleteCommand({ TableName: table, Key: { pk: `USER#${uid}`, sk: it.sk } }));

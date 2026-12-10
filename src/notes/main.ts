@@ -37,7 +37,7 @@ document.title = `${s('title')} — FormatReader`;
 // ------------------------------------------------------------------ state
 
 let notes: Note[] = [];
-let locked = !!sync.account();
+let locked = !!sync.account() && localStorage.getItem('fr.notes.locked') === '1';
 let selectedDay: string | null = null;
 let view: Date | null = null;
 let calOpen = localStorage.getItem('fr.notes.cal') !== '0';
@@ -649,7 +649,7 @@ function reportText() {
   ].join('\n');
 }
 
-// ------------------------------------------------------------------ passkey lock and sync
+// ------------------------------------------------------------------ sync: Face ID + a chosen day
 
 let syncTimer = 0;
 let syncing: Promise<void> | null = null;
@@ -660,7 +660,7 @@ function scheduleSync(ms = 1200) {
 }
 async function syncNow() {
   if (!sync.account() || locked || syncing) return;
-  if (!(await sync.hasKey())) return setStatus('needs-code');
+  if (!(await sync.hasKey())) return setStatus('needs-link');
   if (!sync.signedIn()) return setStatus('locked');
   setStatus('syncing');
   syncing = (async () => {
@@ -675,7 +675,7 @@ async function syncNow() {
       render();
     } catch (e) {
       const code = e instanceof sync.SyncError ? e.code : '';
-      setStatus(code === 'offline' ? 'offline' : code === 'locked' ? 'locked' : code === 'no-key' ? 'needs-code' : 'error');
+      setStatus(code === 'offline' ? 'offline' : code === 'locked' ? 'locked' : code === 'no-key' ? 'needs-link' : 'error');
     }
   })();
   await syncing;
@@ -694,7 +694,13 @@ function errorText(e: unknown) {
       offline: s('offline'),
       'too-many': s('tooMany'),
       'unknown-passkey': s('unknownPasskey'),
-      'no-link': s('codeWrong'),
+      'no-link': s('linkExpired'),
+      'wrong-secret': s('wrongSecret'),
+      'no-secret': s('noSecret'),
+      'no-name': s('noName'),
+      'name-taken': s('nameTaken'),
+      'bad-name': s('badName'),
+      'bad-day': s('badDay'),
     } as Record<string, string>
   )[code] ?? s('syncFailed');
 }
@@ -705,11 +711,19 @@ function renderAccount() {
   const a = sync.account();
   const btn = $('syncBtn');
   btn.className = `btn nt-sync s-${a ? status : 'off'}`;
-  const word = !a ? s('sync') : { off: s('sync'), locked: s('unlock'), syncing: s('syncing'), synced: s('synced'), offline: s('offline'), error: s('syncFailed'), 'needs-code': s('enterCode') }[status];
-  btn.innerHTML = `${SYNC_ICON}<span></span><i class="dot"></i>`;
+  const word = !a ? s('sync') : { off: s('sync'), locked: s('unlock'), syncing: s('syncing'), synced: s('synced'), offline: s('offline'), error: s('syncFailed'), 'needs-link': s('finishSync') }[status];
+  btn.innerHTML = `${a ? SYNC_ICON : FACE}<span></span><i class="dot"></i>`;
   btn.querySelector('span')!.textContent = word;
-  if (lastSync && status === 'synced') btn.title = new Date(lastSync).toLocaleTimeString();
+  btn.title = lastSync && status === 'synced' ? new Date(lastSync).toLocaleTimeString() : '';
 }
+let faceIdHere = false; // this device has Face ID / Touch ID / Windows Hello
+void (async () => {
+  try {
+    faceIdHere = sync.passkeysAvailable() && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+  } catch {
+    faceIdHere = false;
+  }
+})();
 function menuItems(): HTMLElement[] {
   const a = sync.account();
   const item = (text: string, fn: () => void, cls = '') => {
@@ -722,73 +736,223 @@ function menuItems(): HTMLElement[] {
   };
   const note = h('div', { class: 'nt-menu-note' }, s('syncNote'), h('br'), h('b', {}, s('scope')));
   const backup = [item(s('export'), () => exportNotes(notes)), item(s('import'), () => $('importFile').click())];
-  if (!a) return [note, item(s('turnOn'), () => void turnOn()), item(s('signIn'), () => void signIn()), h('hr'), ...backup];
-  return [
-    note,
-    status === 'needs-code' ? item(s('enterCode'), () => askCode()) : item(s('addDevice'), () => void showCode()),
-    item(s('lock'), () => lockNow()),
-    h('hr'),
-    ...backup,
-    h('hr'),
-    item(s('signOut'), () => void signOut()),
-    item(s('deleteAccount'), () => void deleteAccount(), 'warn'),
-  ];
+  const out: Array<HTMLElement | null> = !a
+    ? [note, faceIdHere ? item(s('faceSync'), () => void faceSync(), 'primary') : null, item(s('nameSignIn'), () => nameSignIn(), faceIdHere ? '' : 'primary'), h('hr'), ...backup]
+    : [
+        note,
+        a.name ? h('div', { class: 'nt-menu-note' }, `${s('name')}: ${a.name}`) : null,
+        status === 'needs-link' ? item(s('finishSync'), () => askBirthdays(), 'primary') : null,
+        item(a.name ? s('changeBirthdays') : s('setBirthdays'), () => birthdaysForm('change')),
+        item(s('addDevice'), () => void offerQr()),
+        a.cred ? item(s('lock'), () => lockNow()) : null,
+        h('hr'),
+        ...backup,
+        h('hr'),
+        item(s('signOut'), () => void signOut()),
+        item(s('deleteAccount'), () => void deleteAccount(), 'warn'),
+      ];
+  return out.filter((x): x is HTMLElement => !!x);
 }
-async function turnOn() {
+
+// One dialog for every step: a title, some lines, buttons.
+const dlg = () => $('codeDlg') as HTMLDialogElement;
+function dialog(title: string, ...body: (Node | string | null)[]) {
+  $('codeTitle').textContent = title;
+  $('codeBody').replaceChildren(...body.filter((x): x is Node | string => x !== null));
+  if (!dlg().open) dlg().showModal();
+}
+const closeDialog = () => dlg().open && dlg().close();
+const button = (text: string, fn: () => void, primary = false) => {
+  const b = h('button', { type: 'button', class: `btn${primary ? ' btn-primary' : ''}` }, text);
+  b.onclick = fn;
+  return b;
+};
+const line = (text: string, cls = 'nt-code-hint') => h('p', { class: cls }, text);
+const busy = async (el: HTMLElement, fn: () => Promise<void>) => {
+  el.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
   try {
-    await sync.createAccount();
-    toast(s('scope'));
-    setStatus('syncing');
-    await syncNow();
+    await fn();
+  } finally {
+    el.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = false));
+  }
+};
+
+const dateField = (label: string) => {
+  const input = h('input', { type: 'date', class: 'nt-input', 'aria-label': label }) as HTMLInputElement;
+  return { input, el: h('label', { class: 'nt-field' }, h('span', {}, label), input) };
+};
+const nameField = (value = '') => {
+  const input = h('input', { type: 'text', class: 'nt-input', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: 30, 'aria-label': s('name') }) as HTMLInputElement;
+  input.value = value;
+  return { input, el: h('label', { class: 'nt-field' }, h('span', {}, s('name')), input) };
+};
+/** A form: fields, a main button, a message line, extra buttons. The main action gets the fields' values. */
+function form(title: string, lead: string | null, fields: Array<{ input: HTMLInputElement; el: HTMLElement }>, go: string, act: () => Promise<void>, ...extra: (HTMLElement | null)[]) {
+  const msg = line('');
+  const run = () =>
+    void busy($('codeBody'), async () => {
+      const empty = fields.find((f) => !f.input.value.trim());
+      if (empty) return void empty.input.focus();
+      msg.textContent = s('checking');
+      msg.classList.remove('bad');
+      try {
+        await act();
+      } catch (e) {
+        msg.textContent = errorText(e);
+        msg.classList.add('bad');
+      }
+    });
+  for (const f of fields) f.input.addEventListener('keydown', (e) => e.key === 'Enter' && run());
+  dialog(title, lead ? line(lead, 'nt-code-lead') : null, ...fields.map((f) => f.el), button(go, run, true), msg, ...extra);
+  fields[0]?.input.focus();
+}
+const lovesYou = () => dateField(s('lovesYou'));
+const youLove = () => dateField(s('youLove'));
+const done = async () => {
+  closeDialog();
+  render();
+  await syncNow();
+};
+
+/** "刷脸同步": this device's Face ID signs in; or sync starts here; or the birthdays open the notes. */
+async function faceSync() {
+  try {
+    const r = await sync.faceSync();
+    if (r === 'synced') return void done();
+    if (r === 'needs-link') return askBirthdays();
+    dialog(
+      s('faceSync'),
+      line(s('noAccountHere')),
+      button(s('newSync'), () => birthdaysForm('new'), true),
+      button(s('nameSignIn'), () => nameSignIn()),
+      button(s('orScan'), () => void askQr()),
+    );
   } catch (e) {
     toast(errorText(e));
   }
 }
-async function signIn() {
-  try {
-    const r = await sync.signIn();
-    if (!r.hasKey) {
-      setStatus('needs-code');
-      askCode();
-      return;
+/** New sync (Face ID if this device has it) or changing the birthdays: a name + two birthdays. */
+function birthdaysForm(kind: 'new' | 'change') {
+  const n = nameField(sync.account()?.name ?? '');
+  const a = lovesYou();
+  const b = youLove();
+  form(kind === 'new' ? s('newSync') : s('changeBirthdays'), s('birthdaysWhy'), [n, a, b], kind === 'new' ? s('turnOn') : s('save'), async () => {
+    if (kind === 'new') {
+      if (faceIdHere) {
+        await sync.createAccount();
+        await sync.setSecret(n.input.value, a.input.value, b.input.value);
+      } else await sync.registerWithSecret(n.input.value, a.input.value, b.input.value);
+      toast(s('scope'));
+    } else {
+      if (!sync.signedIn() && sync.account()?.cred) await sync.unlock();
+      await sync.setSecret(n.input.value, a.input.value, b.input.value);
+      toast(s('saved'));
     }
-    await syncNow();
-  } catch (e) {
-    toast(errorText(e));
-  }
+    await done();
+  });
 }
-async function showCode() {
+/** No Face ID here (or not set up): name + two birthdays. */
+function nameSignIn() {
+  const n = nameField();
+  form(s('nameSignIn'), null, [n, lovesYou(), youLove()], s('signIn'), async () => {
+    const [, a, b] = [...$('codeBody').querySelectorAll<HTMLInputElement>('input')];
+    await sync.signInWithSecret(n.input.value, a.value, b.value);
+    await done();
+  });
+}
+/** Signed in with Face ID on a new device: the two birthdays open the notes. */
+function askBirthdays() {
+  const a = lovesYou();
+  const b = youLove();
+  form(s('finishSync'), null, [a, b], s('openNotes'), async () => {
+    await sync.openWithSecret(a.input.value, b.input.value);
+    await done();
+  }, button(s('orScan'), () => void askQr()));
+}
+
+// QR codes: shown on this screen, scanned with a phone's own camera.
+async function qrSvg(url: string) {
+  const { default: qrcode } = await import('qrcode-generator');
+  const q = qrcode(0, 'M');
+  q.addData(url);
+  q.make();
+  const box = h('div', { class: 'nt-qr' });
+  box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  return box;
+}
+/** A synced device shows a code; the device that scans it joins. */
+async function offerQr() {
   try {
     if (!sync.signedIn()) await sync.unlock();
-    const code = await sync.addDevice();
-    $('codeTitle').textContent = s('addDevice');
-    $('codeBody').replaceChildren(h('p', { class: 'nt-code' }, code), h('p', { class: 'nt-code-hint' }, s('codeHint')));
-    ($('codeDlg') as HTMLDialogElement).showModal();
+    const url = await sync.offerLink();
+    dialog(s('addDevice'), await qrSvg(url), line(s('scanToJoin')));
   } catch (e) {
     toast(errorText(e));
   }
 }
-function askCode() {
-  $('codeTitle').textContent = s('enterCode');
-  const field = h('input', { class: 'nt-code-input', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'characters', placeholder: 'XXXX-XXXX-XXXX-XXXX' }) as HTMLInputElement;
-  const go = h('button', { class: 'btn btn-primary', type: 'button' }, s('enterCode'));
-  const msg = h('p', { class: 'nt-code-hint' }, s('needCode'));
-  go.onclick = async () => {
-    try {
-      if (!sync.signedIn()) await sync.unlock();
-      await sync.enterCode(field.value);
-      ($('codeDlg') as HTMLDialogElement).close();
-      await syncNow();
-    } catch (e) {
-      msg.textContent = errorText(e);
-      msg.classList.add('bad');
+/** This device shows a code; a synced phone scans it and allows it. */
+async function askQr() {
+  try {
+    const { url, link } = await sync.askLink();
+    const msg = line(s('waiting'));
+    dialog(s('haveSync'), await qrSvg(url), line(s('scanFromSynced')), msg);
+    const until = Date.now() + 15 * 60 * 1000;
+    while (dlg().open && Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 2500));
+      if (!dlg().open) return;
+      let ready = false;
+      try {
+        ready = await sync.linkReady(link);
+      } catch (e) {
+        if (e instanceof sync.SyncError && e.code === 'no-link') break;
+      }
+      if (ready) {
+        // Creating a passkey needs a tap (browsers ask for one).
+        return dialog(s('haveSync'), line(s('allowed'), 'nt-code-lead'), button(s('finish'), () => void join(link), true));
+      }
     }
-  };
-  field.onkeydown = (e) => e.key === 'Enter' && go.click();
-  $('codeBody').replaceChildren(field, go, msg);
-  ($('codeDlg') as HTMLDialogElement).showModal();
-  field.focus();
+    if (dlg().open) msg.textContent = s('linkExpired');
+  } catch (e) {
+    toast(errorText(e));
+  }
 }
+async function join(link: sync.Link) {
+  try {
+    await sync.joinWithLink(link);
+    closeDialog();
+    await syncNow();
+  } catch (e) {
+    toast(errorText(e));
+  }
+}
+/** Opened from a scanned QR code (#join=… or #approve=…). */
+function fromQr() {
+  const got = sync.readLink(location.hash);
+  if (!got) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (got.kind === 'join') return dialog(s('joinTitle'), button(s('joinBtn'), () => void join(got.link), true));
+  // approve: this (synced) device lets the other one in
+  if (!sync.account()) return dialog(s('haveSync'), line(s('notSyncedHere')));
+  dialog(
+    s('approveTitle'),
+    button(
+      s('allow'),
+      () =>
+        void busy($('codeBody'), async () => {
+          try {
+            if (!(await sync.hasKey())) throw new sync.SyncError('no-key');
+            if (!sync.signedIn()) await sync.unlock();
+            await sync.approveLink(got.link);
+            dialog(s('approveTitle'), line(s('approved'), 'nt-code-lead'));
+          } catch (e) {
+            toast(errorText(e));
+          }
+        }),
+      true,
+    ),
+  );
+}
+
 async function signOut() {
   await sync.signOut();
   setStatus('off');
@@ -806,6 +970,7 @@ async function deleteAccount() {
   }
 }
 
+// The page opens straight away (the device stays signed in). "锁定" locks it until Face ID.
 function showLock() {
   locked = true;
   notes = [];
@@ -821,12 +986,14 @@ function showLock() {
 }
 function lockNow() {
   if (listening) stopListening();
+  localStorage.setItem('fr.notes.locked', '1');
   showLock();
 }
 async function tryUnlock() {
   $('lockMsg').textContent = '';
   try {
     await sync.unlock();
+    localStorage.removeItem('fr.notes.locked');
     locked = false;
     notes = loadLocal();
     document.body.classList.remove('nt-locked');
@@ -1006,15 +1173,9 @@ function wire() {
       render();
     }
   });
-  let hiddenAt = 0;
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return void (hiddenAt = Date.now());
-    // Away 10 minutes or more: lock again (signed-in devices only).
-    if (!locked && sync.account() && hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000) return lockNow();
-    scheduleSync(300);
-  });
+  document.addEventListener('visibilitychange', () => !document.hidden && scheduleSync(300));
   addEventListener('online', () => scheduleSync(300));
-  setInterval(() => !document.hidden && scheduleSync(0), 60_000);
+  setInterval(() => !document.hidden && scheduleSync(0), 30_000);
 }
 
 // ------------------------------------------------------------------ start
@@ -1032,5 +1193,7 @@ refreshComposer();
 tick();
 sweep();
 if (!locked) input.focus();
+fromQr();
+scheduleSync(0);
 registerOffline();
 startAnalytics(`${s('title')} — FormatReader`);
