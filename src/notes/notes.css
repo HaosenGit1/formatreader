@@ -337,6 +337,22 @@
 .nt-qr svg { display: block; width: 100%; height: auto; }
 .nt-menu button.primary { color: var(--accent); font-weight: 600; }
 
+/* date picking, in the page's language */
+.nt-datepop { position: absolute; z-index: 70; width: 280px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.nt-dp-head { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.nt-dp-head .nt-cal-title { margin-right: auto; }
+.nt-dp-nav { width: 30px; height: 30px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.nt-dp-nav:hover { border-color: var(--line); color: var(--fg); }
+.nt-datepop .nt-day { height: 34px; }
+.nt-dp-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.nt-datepop .btn { padding: 6px 12px; }
+.nt-chip { cursor: pointer; }
+button.nt-badge { font: inherit; font-size: 12px; cursor: pointer; border: 0; }
+button.nt-badge.empty { border: 1px dashed var(--line); }
+.nt-datebtn { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; font-size: 13px; cursor: pointer; }
+.nt-ymd { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.nt-ymd select { padding: 8px 6px; }
+
 /* drop, toast, print */
 .nt-drop { position: fixed; inset: 0; z-index: 50; display: none; place-items: center; background: rgb(10 12 20 / 0.25); backdrop-filter: blur(3px); }
 .nt-drop.on { display: grid; }

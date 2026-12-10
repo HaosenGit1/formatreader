@@ -66,8 +66,8 @@
             <textarea id="input" rows="1"></textarea>
             <div class="nt-tools">
               <button class="btn nt-mic" id="mic" type="button"></button>
-              <span class="nt-lang" role="group"><button type="button" data-lang="zh-CN">中文</button><button type="button" data-lang="en-US">EN</button></span>
-              <span class="nt-chip" id="chip"><span id="chipText"></span><input class="nt-datepick" id="chipDate" type="date" /></span>
+              <span class="nt-lang" role="group"><button type="button" data-lang="zh-CN"></button><button type="button" data-lang="en-US"></button></span>
+              <span class="nt-chip" id="chip" role="button" tabindex="0"><span id="chipText"></span></span>
               <button class="nt-chip nt-repchip" id="repChip" type="button"></button>
               <button class="nt-chip nt-prichip" id="priChip" type="button"></button>
               <span class="nt-grow"></span>
@@ -98,7 +98,7 @@
       <div class="nt-rp-head"><h2 id="rpTitle"></h2><button class="nt-x" id="rpClose" type="button">×</button></div>
       <div class="nt-rp-range">
         <div class="nt-seg" id="rpSeg"></div>
-        <label class="nt-rp-dates"><input type="date" id="rpFrom" /> <span id="rpTo-label"></span> <input type="date" id="rpTo" /></label>
+        <span class="nt-rp-dates"><button type="button" class="nt-datebtn" id="rpFrom"></button> <span id="rpTo-label"></span> <button type="button" class="nt-datebtn" id="rpTo"></button></span>
       </div>
       <div class="nt-rp-body" id="rpBody" tabindex="-1"></div>
       <div class="nt-rp-foot"><button class="btn" id="rpCopy" type="button"></button><button class="btn btn-primary" id="rpPrint" type="button"></button></div>

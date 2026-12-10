@@ -29,6 +29,7 @@ const monthDay = (d: string) => {
   return zh ? `${x.getMonth() + 1}月${x.getDate()}日` : `${MONTHS_EN[x.getMonth()]} ${x.getDate()}`;
 };
 const weekday = (d: string) => (zh ? `周${WEEK_ZH[fromYmd(d).getDay()]}` : WEEK_EN[fromYmd(d).getDay()]);
+const COLON = zh ? '：' : ': ';
 const fullDate = (d: Date) => (zh ? `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 星期${WEEK_ZH[d.getDay()]}` : d.toLocaleDateString('en', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }));
 
 if (zh) document.documentElement.lang = 'zh-CN';
@@ -100,15 +101,56 @@ const timeText = (ms: number) => {
   return daysFrom(ymd(d)) === 0 ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : monthDay(ymd(d));
 };
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-function picker(input: HTMLInputElement) {
-  input.addEventListener('click', (e) => {
-    try {
-      input.showPicker();
-      e.preventDefault();
-    } catch {
-      /* the native picker opens by itself */
+/**
+ * A small calendar under a button, in the page's language (the browser's own date picker
+ * follows the system's language instead, which can differ). onPick(null) = "no date".
+ */
+function pickDate(anchor: HTMLElement, current: string | null, onPick: (d: string | null) => void, allowClear = true) {
+  document.querySelectorAll('.nt-pop, .nt-datepop').forEach((x) => x.remove());
+  const today = dayStart();
+  const start = current ? fromYmd(current) : today;
+  let month = new Date(start.getFullYear(), start.getMonth(), 1);
+  const box = h('div', { class: 'nt-datepop', role: 'dialog' });
+  box.addEventListener('click', (e) => e.stopPropagation());
+  const close = () => {
+    box.remove();
+    document.removeEventListener('click', close);
+  };
+  const choose = (d: string | null) => {
+    close();
+    onPick(d);
+  };
+  const draw = () => {
+    const title = zh ? `${month.getFullYear()}年${month.getMonth() + 1}月` : month.toLocaleDateString('en', { month: 'long', year: 'numeric' });
+    const nav = (k: number) => {
+      const b = h('button', { type: 'button', class: 'nt-dp-nav', 'aria-label': k < 0 ? s('prevMonth') : s('nextMonth') }, k < 0 ? '‹' : '›');
+      b.onclick = () => ((month = new Date(month.getFullYear(), month.getMonth() + k, 1)), draw());
+      return b;
+    };
+    const lead = (month.getDay() + 6) % 7;
+    const first = addDays(month, -lead);
+    const days = Math.ceil((lead + new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()) / 7) * 7;
+    const heads = zh ? [...'一二三四五六日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const grid = h('div', { class: 'nt-cal-grid' }, ...heads.map((w) => h('div', { class: 'nt-wd' }, w)));
+    for (let i = 0; i < days; i++) {
+      const d = addDays(first, i);
+      const ds = ymd(d);
+      const b = h('button', { type: 'button', class: ['nt-day', d.getMonth() !== month.getMonth() && 'other', ds === ymd(today) && 'today', ds === current && 'sel', (d.getDay() === 0 || d.getDay() === 6) && 'weekend'].filter(Boolean).join(' ') }, h('span', { class: 'n' }, String(d.getDate())));
+      b.onclick = () => choose(ds);
+      grid.append(b);
     }
-  });
+    const todayBtn = h('button', { type: 'button', class: 'btn' }, s('today'));
+    todayBtn.onclick = () => choose(ymd(today));
+    const clearBtn = allowClear && current ? h('button', { type: 'button', class: 'btn' }, s('noDate')) : null;
+    if (clearBtn) clearBtn.onclick = () => choose(null);
+    box.replaceChildren(h('div', { class: 'nt-dp-head' }, h('span', { class: 'nt-cal-title' }, title), nav(-1), nav(1)), grid, h('div', { class: 'nt-dp-foot' }, todayBtn, clearBtn));
+  };
+  draw();
+  document.body.append(box);
+  const r = anchor.getBoundingClientRect();
+  box.style.left = `${Math.max(8, Math.min(r.left + scrollX, scrollX + innerWidth - box.offsetWidth - 8))}px`;
+  box.style.top = `${r.bottom + scrollY + 6}px`;
+  setTimeout(() => document.addEventListener('click', close));
 }
 
 /** A small menu under a button: [label, action, ticked?]. Closes on any other click. */
@@ -183,11 +225,11 @@ function row(n: Note): HTMLElement {
       editRemark(remark, n);
     };
   text.onclick = () => edit(text, n);
-  const pick = h('input', { class: 'nt-datepick', type: 'date', 'aria-label': s('changeDate') }) as HTMLInputElement;
-  pick.value = n.due ?? '';
-  pick.onchange = () => update(n.id, { due: pick.value || null, dueAuto: false });
-  picker(pick);
-  const badge = h('span', { class: `nt-badge${n.due ? '' : ' empty'}`, title: s('changeDate') }, n.due ? dueText(n.due) : `+ ${s('date')}`, pick);
+  const badge = h('button', { type: 'button', class: `nt-badge${n.due ? '' : ' empty'}`, title: s('changeDate') }, n.due ? dueText(n.due) : `+ ${s('date')}`);
+  badge.onclick = (e) => {
+    e.stopPropagation();
+    pickDate(badge, n.due, (d) => update(n.id, { due: d, dueAuto: false, ...(d ? {} : { repeat: undefined }) }));
+  };
   const rep = n.repeat && !n.done ? h('button', { type: 'button', class: 'nt-rep', title: s('repeat') }, `↻ ${repeatLabel(n.repeat, n.due, zh)}`) : null;
   if (rep)
     rep.onclick = (e) => {
@@ -507,7 +549,6 @@ function refreshComposer() {
   rc.textContent = repeat ? `↻ ${repeatLabel(repeat, due, zh)}` : `↻ ${s('repeat')}`;
   const chip = $('chip');
   chip.classList.toggle('set', !!due);
-  ($('chipDate') as HTMLInputElement).value = due ?? '';
   const label = $('chipText');
   label.replaceChildren(due ? dueText(due) : s('date'));
   if (due) {
@@ -631,6 +672,12 @@ function stopListening() {
 // ------------------------------------------------------------------ summary (week, month, any dates)
 
 let rpKind = 'week';
+let rpFrom = '';
+let rpTo = '';
+function showRange() {
+  $('rpFrom').textContent = rpFrom ? monthDay(rpFrom) + (fromYmd(rpFrom).getFullYear() !== dayStart().getFullYear() ? ` ${fromYmd(rpFrom).getFullYear()}` : '') : '—';
+  $('rpTo').textContent = rpTo ? monthDay(rpTo) + (fromYmd(rpTo).getFullYear() !== dayStart().getFullYear() ? ` ${fromYmd(rpTo).getFullYear()}` : '') : '—';
+}
 function presetRange(kind: string): [Date, Date] | null {
   const t = dayStart();
   const y = t.getFullYear();
@@ -644,7 +691,7 @@ function presetRange(kind: string): [Date, Date] | null {
 }
 function reportData() {
   const label = rpKind === 'custom' ? '' : `${s(rpKind as 'week')}：`.replace('：', zh ? '：' : ': ');
-  return summaryData(($('rpFrom') as HTMLInputElement).value, ($('rpTo') as HTMLInputElement).value, label);
+  return summaryData(rpFrom, rpTo, label);
 }
 function summaryData(from: string, to: string, label = '') {
   if (!from || !to) return null;
@@ -687,16 +734,17 @@ function setRange(kind: string) {
   rpKind = kind;
   const range = presetRange(kind);
   if (range) {
-    ($('rpFrom') as HTMLInputElement).value = ymd(range[0]);
-    ($('rpTo') as HTMLInputElement).value = ymd(range[1]);
+    rpFrom = ymd(range[0]);
+    rpTo = ymd(range[1]);
   }
+  showRange();
   renderReport();
 }
 function reportText(r = reportData()) {
   if (!r) return '';
   const line = (n: Note, isDone: boolean) => {
     const st = isDone ? '' : openStatus(n)[0];
-    return `${isDone ? '✓' : '○'} ${monthDay(dayOf(n))} ${weekday(dayOf(n))}  ${n.pri === 2 ? '★★ ' : n.pri === 1 ? '★ ' : ''}${n.text}${st ? ` (${st})` : ''}${n.remark ? `\n      ${s('remark')}：${n.remark}` : ''}`;
+    return `${isDone ? '✓' : '○'} ${monthDay(dayOf(n))} ${weekday(dayOf(n))}  ${n.pri === 2 ? '★★ ' : n.pri === 1 ? '★ ' : ''}${n.text}${st ? ` (${st})` : ''}${n.remark ? `\n      ${s('remark')}${COLON}${n.remark}` : ''}`;
   };
   return [
     `${s('summary')} ${r.title}`,
@@ -861,9 +909,42 @@ const busy = async (el: HTMLElement, fn: () => Promise<void>) => {
   }
 };
 
-const dateField = (label: string, optional = false) => {
-  const input = h('input', { type: 'date', class: 'nt-input', 'aria-label': label }) as HTMLInputElement;
-  return { input, optional, el: h('label', { class: 'nt-field' }, h('span', {}, label), input) };
+/** A form value: a text input, or a birthday made of three lists. */
+interface Field {
+  input: { value: string; focus(): void; addEventListener(type: 'keydown', fn: (e: KeyboardEvent) => void): void };
+  el: HTMLElement;
+  optional?: boolean;
+}
+/** Year / month / day lists in the page's language (easier than a calendar for a birthday decades ago). */
+const dateField = (label: string, optional = false): Field => {
+  const opt = (value: string, text: string) => h('option', { value }, text);
+  const thisYear = new Date().getFullYear();
+  const y = h('select', { class: 'nt-input', 'aria-label': `${label} · ${s('year')}` }, opt('', s('year')), ...Array.from({ length: thisYear - 1899 }, (_, i) => opt(String(thisYear - i), String(thisYear - i)))) as HTMLSelectElement;
+  const m = h('select', { class: 'nt-input', 'aria-label': `${label} · ${s('monthWord')}` }, opt('', s('monthWord')), ...Array.from({ length: 12 }, (_, i) => opt(pad(i + 1), zh ? `${i + 1}月` : new Date(2000, i, 1).toLocaleDateString('en', { month: 'long' })))) as HTMLSelectElement;
+  const d = h('select', { class: 'nt-input', 'aria-label': `${label} · ${s('dayWord')}` }, opt('', s('dayWord')), ...Array.from({ length: 31 }, (_, i) => opt(pad(i + 1), zh ? `${i + 1}日` : String(i + 1)))) as HTMLSelectElement;
+  const value = () => {
+    if (!y.value || !m.value || !d.value) return '';
+    const ds = `${y.value}-${m.value}-${d.value}`;
+    return ymd(fromYmd(ds)) === ds ? ds : ''; // 31 February is no day
+  };
+  const parts = zh ? [y, m, d] : [m, d, y];
+  return {
+    input: {
+      get value() {
+        return value();
+      },
+      set value(v: string) {
+        const [yy = '', mm = '', dd = ''] = v.split('-');
+        y.value = yy;
+        m.value = mm;
+        d.value = dd;
+      },
+      focus: () => (parts.find((p) => !p.value) ?? parts[0]).focus(),
+      addEventListener: (type, fn) => parts.forEach((p) => p.addEventListener(type, fn)),
+    },
+    optional,
+    el: h('div', { class: 'nt-field' }, h('span', {}, label), h('div', { class: 'nt-ymd' }, ...parts)),
+  };
 };
 const nameField = (value = '') => {
   const input = h('input', { type: 'text', class: 'nt-input', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: 30, 'aria-label': s('name') }) as HTMLInputElement;
@@ -871,7 +952,7 @@ const nameField = (value = '') => {
   return { input, el: h('label', { class: 'nt-field' }, h('span', {}, s('name')), input) };
 };
 /** A form: fields, a main button, a message line, extra buttons. The main action gets the fields' values. */
-function form(title: string, lead: string | null, fields: Array<{ input: HTMLInputElement; el: HTMLElement; optional?: boolean }>, go: string, act: () => Promise<void>, ...extra: (HTMLElement | null)[]) {
+function form(title: string, lead: string | null, fields: Field[], go: string, act: () => Promise<void>, ...extra: (HTMLElement | null)[]) {
   const msg = line('');
   const run = () =>
     void busy($('codeBody'), async () => {
@@ -950,9 +1031,10 @@ function birthdaysForm(kind: 'new' | 'change') {
 /** No Face ID here (or not set up): name + two birthdays. */
 function nameSignIn() {
   const n = nameField();
-  form(s('nameSignIn'), null, [n, lovesYou(), youLove()], s('signIn'), async () => {
-    const [, a, b] = [...$('codeBody').querySelectorAll<HTMLInputElement>('input')];
-    await sync.signInWithSecret(n.input.value, a.value, b.value);
+  const a = lovesYou();
+  const b = youLove();
+  form(s('nameSignIn'), null, [n, a, b], s('signIn'), async () => {
+    await sync.signInWithSecret(n.input.value, a.input.value, b.input.value);
     // This device has Touch ID / Face ID: add it, so next time it is enough.
     if (faceIdHere && !sync.account()?.cred) await sync.attachPasskey().catch(() => {});
     await done();
@@ -1155,7 +1237,7 @@ function monthEnd() {
   exportNotes(notes, fileFor(name));
   const from = ymd(m);
   const to = ymd(new Date(m.getFullYear(), m.getMonth() + 1, 0));
-  const send = () => mailTo(`${s('title')} · ${name}`, reportText(summaryData(from, to, `${name}：`)));
+  const send = () => mailTo(`${s('title')} · ${name}`, reportText(summaryData(from, to, `${name}${COLON}`)));
   dialog(
     s('monthSaved').replace('{m}', name),
     line(s('monthSavedText'), 'nt-code-lead'),
@@ -1169,7 +1251,7 @@ function askClear() {
   const all = live();
   if (!all.length) return toast(s('nothingToClear'));
   const days = all.map(dayOf).sort();
-  const everything = () => summaryData(days[0], days[days.length - 1], `${s('allNotes')}：`);
+  const everything = () => summaryData(days[0], days[days.length - 1], `${s('allNotes')}${COLON}`);
   const clear = () => {
     const now = Date.now();
     for (const n of notes) if (!n.gone) Object.assign(n, { gone: true, updated: now });
@@ -1198,6 +1280,7 @@ function askClear() {
 
 function wire() {
   input.placeholder = s('placeholder');
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.nt-lang button')) b.textContent = b.dataset.lang === 'zh-CN' ? s('langZh') : s('langEn');
   $('pageScope').textContent = s('scope');
   $('add').textContent = s('add');
   $('reportBtn').textContent = s('summary');
@@ -1221,12 +1304,15 @@ function wire() {
     }
   });
   $('add').onclick = submit;
-  const chipDate = $('chipDate') as HTMLInputElement;
-  chipDate.addEventListener('change', () => {
-    chosenDate = chipDate.value || '';
-    refreshComposer();
-  });
-  picker(chipDate);
+  const openChip = (e: Event) => {
+    e.stopPropagation();
+    pickDate($('chip'), composerDue(), (d) => {
+      chosenDate = d ?? '';
+      refreshComposer();
+    });
+  };
+  $('chip').onclick = openChip;
+  $('chip').onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && openChip(e);
   $('priChip').onclick = () => {
     chosenPri = nextPri(composerPri());
     refreshComposer();
@@ -1263,17 +1349,24 @@ function wire() {
   const seg = $('rpSeg');
   for (const k of ['week', 'lastWeek', 'month', 'lastMonth', 'custom']) {
     const b = h('button', { type: 'button', 'data-r': k }, s(k as 'week'));
-    b.onclick = () => (k === 'custom' ? ((rpKind = 'custom'), renderReport(), $('rpFrom').focus()) : setRange(k));
+    b.onclick = () => (k === 'custom' ? ((rpKind = 'custom'), renderReport(), $('rpFrom').click()) : setRange(k));
     seg.append(b);
   }
-  for (const id of ['rpFrom', 'rpTo'])
-    $(id).addEventListener('change', () => {
-      rpKind = 'custom';
-      renderReport();
-    });
+  for (const which of ['rpFrom', 'rpTo'] as const)
+    $(which).onclick = (e) => {
+      e.stopPropagation();
+      pickDate($(which), which === 'rpFrom' ? rpFrom : rpTo, (d) => {
+        if (!d) return;
+        if (which === 'rpFrom') rpFrom = d;
+        else rpTo = d;
+        rpKind = 'custom';
+        showRange();
+        renderReport();
+      }, false);
+    };
   const report = $('report') as HTMLDialogElement;
   $('reportBtn').onclick = () => {
-    setRange(rpKind === 'custom' && ($('rpFrom') as HTMLInputElement).value ? 'custom' : rpKind);
+    setRange(rpKind === 'custom' && rpFrom ? 'custom' : rpKind);
     report.showModal();
     $('rpBody').focus();
   };
