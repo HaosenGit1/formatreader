@@ -143,6 +143,28 @@ describe('notes API', () => {
     expect((await call('POST', '/secret/get', {}, a)).body).toEqual({ wrapped: 'W', salt: 'saltsaltsaltsalt', name: 'alice2' });
   });
 
+  test('3 of 4: the one-birthday keys go only to a Face ID / Touch ID sign-in', async () => {
+    const { call, api } = setup();
+    const reg = await call('POST', '/secret/register', { ...sec('mama'), wrappedA: 'WA', wrappedB: 'WB' });
+    const byName = reg.body.token as string; // name + two birthdays
+    expect((await call('POST', '/secret/get', {}, byName)).body).toEqual({ wrapped: 'W', salt: 'saltsaltsaltsalt', name: 'mama' });
+    const byPasskey = api.sessionFor(reg.body.uid, true);
+    expect((await call('POST', '/secret/get', {}, byPasskey)).body).toEqual({ wrapped: 'W', salt: 'saltsaltsaltsalt', name: 'mama', wrappedA: 'WA', wrappedB: 'WB' });
+    // renewing keeps how the session was made
+    const renewed = (await call('GET', '/data', undefined, byName)).body.token as string;
+    expect((await call('POST', '/secret/get', {}, renewed)).body).not.toHaveProperty('wrappedA');
+  });
+
+  test('a signed-in account can add a passkey; adding needs the account', async () => {
+    const { call } = setup();
+    expect((await call('POST', '/register/start', { attach: true })).status).toBe(401);
+    const reg = await call('POST', '/secret/register', sec('papa'));
+    const start = await call('POST', '/register/start', { attach: true }, reg.body.token as string);
+    expect(start.status).toBe(200);
+    const state = JSON.parse(Buffer.from(String(start.body.state).split('.')[0], 'base64url').toString());
+    expect(state.u).toBe(reg.body.uid);
+  });
+
   test('deleting an account frees its name', async () => {
     const { call } = setup();
     const reg = await call('POST', '/secret/register', sec('gone'));

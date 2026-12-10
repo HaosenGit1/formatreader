@@ -155,10 +155,10 @@ export function dynamoStore(table, now = () => Date.now()) {
     },
     async getPass(uid) {
       const it = await get(`USER#${uid}`, 'PASS');
-      return it ? { name: it.name, salt: it.salt, auth: it.auth, wrapped: it.wrapped } : null;
+      return it ? { name: it.name, salt: it.salt, auth: it.auth, wrapped: it.wrapped, wrappedA: it.wrappedA, wrappedB: it.wrappedB } : null;
     },
     async putPass(uid, p) {
-      await db.send(new PutCommand({ TableName: table, Item: { pk: `USER#${uid}`, sk: 'PASS', name: p.name, salt: p.salt, auth: p.auth, wrapped: p.wrapped } }));
+      await db.send(new PutCommand({ TableName: table, Item: { pk: `USER#${uid}`, sk: 'PASS', name: p.name, salt: p.salt, auth: p.auth, wrapped: p.wrapped, ...(p.wrappedA ? { wrappedA: p.wrappedA } : {}), ...(p.wrappedB ? { wrappedB: p.wrappedB } : {}) } }));
     },
     async getName(name) {
       return (await get(`NAME#${name}`, 'NAME'))?.uid ?? null;

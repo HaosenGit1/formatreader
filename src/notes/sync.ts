@@ -238,9 +238,9 @@ async function assert(allow: string[] | null): Promise<{ prf: Bytes | null; fini
 }
 
 /** Makes a passkey on this device: a new account, or (with a link) one more device of an account. */
-async function register(link?: Link): Promise<{ account: Account; prf: Bytes | null; prfLater: boolean; wrapped?: string }> {
+async function register(link?: Link, attach = false): Promise<{ account: Account; prf: Bytes | null; prfLater: boolean; wrapped?: string }> {
   if (!passkeysAvailable()) throw new SyncError('no-passkey');
-  const { options, state } = await call<{ options: Json; state: string }>('POST', '/register/start', link ? { link: link.id } : {});
+  const { options, state } = await call<{ options: Json; state: string }>('POST', '/register/start', link ? { link: link.id } : attach ? { attach: true } : {});
   const user = options.user as Json;
   let cred: PublicKeyCredential | null;
   try {
@@ -263,7 +263,7 @@ async function register(link?: Link): Promise<{ account: Account; prf: Bytes | n
   if (!cred) throw new SyncError('cancelled');
   const done = await call<{ token: string; uid: string; cred: string; wrapped?: string }>('POST', '/register/finish', { state, response: credentialJson(cred) });
   setToken(done.token);
-  const a = { uid: done.uid, cred: done.cred };
+  const a: Account = { ...(attach ? account() : null), uid: done.uid, cred: done.cred };
   setAccount(a);
   const prf = prfOut(cred);
   return { account: a, prf, prfLater: !prf && prfEnabled(cred), wrapped: done.wrapped };
@@ -427,10 +427,16 @@ function checkInput(name: string | null, a: string, b: string): asserts name is 
   if (!name) throw new SyncError('bad-name');
   if (!validDay(a) || !validDay(b)) throw new SyncError('bad-day');
 }
+/** Name + ONE birthday → a key (for Face ID + name + one birthday: 3 of the 4). */
+export async function oneBirthdayKey(name: string, which: 'A' | 'B', day: string, salt: Bytes) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(`formatreader-notes-one|${which}|${name}|${day}`), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600_000 }, base, 256));
+  return aesKey(bits);
+}
 async function secretBody(name: string, a: string, b: string, dk: Bytes) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const { key, auth } = await birthdayKeys(name, a, b, salt);
-  return { name, salt: b64u(salt), auth, wrapped: await seal(key, dk) };
+  const [{ key, auth }, ka, kb] = await Promise.all([birthdayKeys(name, a, b, salt), oneBirthdayKey(name, 'A', a, salt), oneBirthdayKey(name, 'B', b, salt)]);
+  return { name, salt: b64u(salt), auth, wrapped: await seal(key, dk), wrappedA: await seal(ka, dk), wrappedB: await seal(kb, dk) };
 }
 
 /** A signed-in account (Face ID) sets or changes its name and birthdays. */
@@ -483,16 +489,42 @@ export async function signInWithSecret(nameIn: string, a: string, b: string): Pr
 
 /** Signed in with Face ID but without the notes key: the two birthdays open it. */
 export async function openWithSecret(a: string, b: string) {
-  if (!validDay(a) || !validDay(b)) throw new SyncError('bad-day');
-  const { wrapped: w, salt, name } = await call<{ wrapped: string; salt: string; name: string }>('POST', '/secret/get', {});
-  const { key } = await birthdayKeys(name, a, b, unb64u(salt));
+  if ((a && !validDay(a)) || (b && !validDay(b)) || (!a && !b)) throw new SyncError('bad-day');
+  const got = await call<{ wrapped: string; salt: string; name: string; wrappedA?: string | null; wrappedB?: string | null }>('POST', '/secret/get', {});
+  const salt = unb64u(got.salt);
+  const name = got.name;
   try {
-    await setKey(await unseal(key, w));
-  } catch {
-    throw new SyncError('wrong-secret');
+    if (a && b) await setKey(await unseal((await birthdayKeys(name, a, b, salt)).key, got.wrapped));
+    else {
+      // One birthday: only after Face ID / Touch ID (the server gives these keys to passkey sign-ins only).
+      const w = a ? got.wrappedA : got.wrappedB;
+      if (!w) throw new SyncError(got.wrappedA === undefined ? 'need-both' : 'wrong-secret');
+      await setKey(await unseal(await oneBirthdayKey(name, a ? 'A' : 'B', a || b, salt), w));
+    }
+  } catch (e) {
+    throw e instanceof SyncError ? e : new SyncError('wrong-secret');
   }
   const acc = account();
   if (acc) setAccount({ ...acc, name });
+}
+
+/** Is this user name in use? (Asked only after the visitor has typed it with both birthdays.) */
+export async function nameExists(nameIn: string): Promise<boolean> {
+  const name = normalName(nameIn);
+  if (!name) throw new SyncError('bad-name');
+  try {
+    await call('POST', '/secret/start', { name });
+    return true;
+  } catch (e) {
+    if (e instanceof SyncError && e.code === 'no-name') return false;
+    throw e;
+  }
+}
+
+/** After signing in with name + birthdays on a device with Face ID / Touch ID: add its passkey to the account. */
+export async function attachPasskey() {
+  const r = await register(undefined, true);
+  await storeWrap(r.account, r.prf, r.prfLater);
 }
 
 export async function signOut() {

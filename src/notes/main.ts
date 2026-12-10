@@ -761,6 +761,7 @@ function errorText(e: unknown) {
       'name-taken': s('nameTaken'),
       'bad-name': s('badName'),
       'bad-day': s('badDay'),
+      'need-both': s('needBoth'),
     } as Record<string, string>
   )[code] ?? s('syncFailed');
 }
@@ -788,6 +789,13 @@ function renderAccount() {
   btn.querySelector('span')!.textContent = word;
   btn.title = lastSync && status === 'synced' ? new Date(lastSync).toLocaleTimeString() : '';
 }
+// What this device verifies with: iPhone/iPad Face ID, a Mac Touch ID, others either.
+const ua = navigator.userAgent;
+const bioKind = /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'face' : /Macintosh/.test(ua) ? 'finger' : 'either';
+const bio = () => (zh ? { face: '刷脸', finger: '指纹', either: '刷脸或指纹' } : { face: 'Face ID', finger: 'Touch ID', either: 'Face ID / fingerprint' })[bioKind];
+const bioSync = () => (zh ? `${bio()}同步` : `Sync with ${bio()}`);
+const bioUnlock = () => (zh ? `${bio()}解锁` : `Unlock with ${bio()}`);
+const bioJoin = () => (zh ? `${bio()}加入` : `Join with ${bio()}`);
 let faceIdHere = false; // this device has Face ID / Touch ID / Windows Hello
 void (async () => {
   try {
@@ -809,7 +817,7 @@ function menuItems(): HTMLElement[] {
   const note = h('div', { class: 'nt-menu-note' }, s('syncNote'), h('br'), h('b', {}, s('scope')));
   const backup = [item(s('export'), () => exportNotes(notes)), item(s('import'), () => $('importFile').click())];
   const out: Array<HTMLElement | null> = !a
-    ? [note, faceIdHere ? item(s('faceSync'), () => void faceSync(), 'primary') : null, item(s('nameSignIn'), () => nameSignIn(), faceIdHere ? '' : 'primary'), h('hr'), ...backup]
+    ? [note, faceIdHere ? item(bioSync(), () => void faceSync(), 'primary') : null, item(s('nameSignIn'), () => nameSignIn(), faceIdHere ? '' : 'primary'), h('hr'), ...backup]
     : [
         note,
         a.name ? h('div', { class: 'nt-menu-note' }, `${s('name')}: ${a.name}`) : null,
@@ -851,9 +859,9 @@ const busy = async (el: HTMLElement, fn: () => Promise<void>) => {
   }
 };
 
-const dateField = (label: string) => {
+const dateField = (label: string, optional = false) => {
   const input = h('input', { type: 'date', class: 'nt-input', 'aria-label': label }) as HTMLInputElement;
-  return { input, el: h('label', { class: 'nt-field' }, h('span', {}, label), input) };
+  return { input, optional, el: h('label', { class: 'nt-field' }, h('span', {}, label), input) };
 };
 const nameField = (value = '') => {
   const input = h('input', { type: 'text', class: 'nt-input', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: 30, 'aria-label': s('name') }) as HTMLInputElement;
@@ -861,11 +869,11 @@ const nameField = (value = '') => {
   return { input, el: h('label', { class: 'nt-field' }, h('span', {}, s('name')), input) };
 };
 /** A form: fields, a main button, a message line, extra buttons. The main action gets the fields' values. */
-function form(title: string, lead: string | null, fields: Array<{ input: HTMLInputElement; el: HTMLElement }>, go: string, act: () => Promise<void>, ...extra: (HTMLElement | null)[]) {
+function form(title: string, lead: string | null, fields: Array<{ input: HTMLInputElement; el: HTMLElement; optional?: boolean }>, go: string, act: () => Promise<void>, ...extra: (HTMLElement | null)[]) {
   const msg = line('');
   const run = () =>
     void busy($('codeBody'), async () => {
-      const empty = fields.find((f) => !f.input.value.trim());
+      const empty = fields.find((f) => !f.optional && !f.input.value.trim());
       if (empty) return void empty.input.focus();
       msg.textContent = s('checking');
       msg.classList.remove('bad');
@@ -896,7 +904,7 @@ async function faceSync() {
     if (r === 'synced') return void done();
     if (r === 'needs-link') return askBirthdays();
     dialog(
-      s('faceSync'),
+      bioSync(),
       line(s('noAccountHere')),
       button(s('newSync'), () => birthdaysForm('new'), true),
       button(s('nameSignIn'), () => nameSignIn()),
@@ -913,11 +921,22 @@ function birthdaysForm(kind: 'new' | 'change') {
   const b = youLove();
   form(kind === 'new' ? s('newSync') : s('changeBirthdays'), s('birthdaysWhy'), [n, a, b], kind === 'new' ? s('turnOn') : s('save'), async () => {
     if (kind === 'new') {
-      if (faceIdHere) {
-        await sync.createAccount();
-        await sync.setSecret(n.input.value, a.input.value, b.input.value);
-      } else await sync.registerWithSecret(n.input.value, a.input.value, b.input.value);
-      toast(s('scope'));
+      if (await sync.nameExists(n.input.value)) {
+        // The name is in use. Name + both birthdays (3 of the 4) prove it is yours: sign in.
+        try {
+          await sync.signInWithSecret(n.input.value, a.input.value, b.input.value);
+        } catch (e) {
+          throw e instanceof sync.SyncError && e.code === 'wrong-secret' ? new sync.SyncError('name-taken') : e;
+        }
+        if (faceIdHere) await sync.attachPasskey().catch(() => {});
+        toast(s('welcomeBack'));
+      } else {
+        if (faceIdHere) {
+          await sync.createAccount();
+          await sync.setSecret(n.input.value, a.input.value, b.input.value);
+        } else await sync.registerWithSecret(n.input.value, a.input.value, b.input.value);
+        toast(s('scope'));
+      }
     } else {
       if (!sync.signedIn() && sync.account()?.cred) await sync.unlock();
       await sync.setSecret(n.input.value, a.input.value, b.input.value);
@@ -932,14 +951,17 @@ function nameSignIn() {
   form(s('nameSignIn'), null, [n, lovesYou(), youLove()], s('signIn'), async () => {
     const [, a, b] = [...$('codeBody').querySelectorAll<HTMLInputElement>('input')];
     await sync.signInWithSecret(n.input.value, a.value, b.value);
+    // This device has Touch ID / Face ID: add it, so next time it is enough.
+    if (faceIdHere && !sync.account()?.cred) await sync.attachPasskey().catch(() => {});
     await done();
   }, button(s('newSync'), () => birthdaysForm('new')));
 }
 /** Signed in with Face ID on a new device: the two birthdays open the notes. */
 function askBirthdays() {
-  const a = lovesYou();
-  const b = youLove();
-  form(s('finishSync'), null, [a, b], s('openNotes'), async () => {
+  const a = dateField(s('lovesYou'), true);
+  const b = dateField(s('youLove'), true);
+  form(s('finishSync'), s('oneIsEnough'), [a, b], s('openNotes'), async () => {
+    if (!a.input.value && !b.input.value) return void a.input.focus();
     await sync.openWithSecret(a.input.value, b.input.value);
     await done();
   }, button(s('orScan'), () => void askQr()));
@@ -1005,7 +1027,7 @@ function fromQr() {
   const got = sync.readLink(location.hash);
   if (!got) return;
   history.replaceState(null, '', location.pathname + location.search);
-  if (got.kind === 'join') return dialog(s('joinTitle'), button(s('joinBtn'), () => void join(got.link), true));
+  if (got.kind === 'join') return dialog(s('joinTitle'), button(bioJoin(), () => void join(got.link), true));
   // approve: this (synced) device lets the other one in
   if (!sync.account()) return dialog(s('haveSync'), line(s('notSyncedHere')));
   dialog(
@@ -1053,7 +1075,7 @@ function showLock() {
   $('lock').hidden = false;
   $('lockTitle').textContent = s('title');
   $('lockBtn').innerHTML = `${FACE}<span></span>`;
-  $('lockBtn').querySelector('span')!.textContent = s('faceUnlock');
+  $('lockBtn').querySelector('span')!.textContent = bioUnlock();
   $('lockFoot').textContent = s('syncNote');
   $('lockScope').textContent = s('scope');
   $('lockMsg').textContent = '';

@@ -50,6 +50,12 @@ Files open on your device and are never uploaded.").
      day. Birthdays are guessable by people who know you and by whoever holds the database
      (who would still pay 600,000 rounds per guess) — weaker than a random key, chosen for
      ease of use.
+  **3 of 4.** The four: Face ID / Touch ID (a passkey), the name, birthday A, birthday B. Any
+  three open the account: name + A + B; passkey + A + B; passkey + name + one birthday (the
+  server keeps the notes key also wrapped under name + A and name + B, and hands those only to
+  passkey sign-ins — the session token records `p: 1`). A taken name tells the visitor so,
+  unless name + both birthdays match: then it signs them in (and adds this device's passkey).
+  Labels follow the device: 刷脸 on iPhone/iPad, 指纹 (Touch ID) on a Mac.
   4. *QR code* — a synced phone scans a code shown on the other screen (or the reverse); the
      secret is only in the URL `#fragment`, and the new device adds its own passkey.
 - **Merging**: per note, the newest change wins; deletions leave a marker for 90 days.
