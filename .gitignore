@@ -11,3 +11,6 @@ dist-portable
 
 # notes API bundle (scripts/build-notes-api.mjs)
 api/notes/dist/
+
+# Whisper model files for local testing (scripts/whisper-model.sh; on the site they live in S3 models/)
+public/models/

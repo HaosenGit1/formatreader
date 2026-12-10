@@ -3,7 +3,15 @@
 A notes page next to the file reader, linked from the front page footer. It is a
 separate page: it never sees files opened in FormatReader.
 
-- Write or speak a note (Web Speech API; voice needs the internet in Chrome).
+- Three languages: Chinese, English, Spanish — the page, dates (明天 / tomorrow / mañana),
+  repeats (每周三 / every Wednesday / cada miércoles), importance and closing phrases. The header's
+  language bar (中文 · English · Español) chooses; otherwise the browser's language decides.
+- Write or speak a note. Online voice: the browser's Web Speech API (needs the internet in
+  Chrome). Offline voice (menu → 离线语音, opt-in): Whisper base (8-bit) in a worker with
+  transformers.js + the ONNX runtime; the model (~79 MB) is served from formatreader.com/models/
+  (uploaded by `scripts/whisper-model.sh upload`, not in git; the site deploy leaves models/
+  alone) and kept in Cache Storage. Recording stops after ~1.5 s of quiet; Chinese output is
+  converted to simplified characters (opencc-js). Not part of FormatReader's "store everything".
   Saying "说完了", "I'm done", or a lone "关掉" / "stop" after a pause ends dictation
   (`src/notes/voice-words.ts`).
 - The day a note mentions is picked up ("下周三", "月底", "next Friday", "in 2 weeks"…,
@@ -26,8 +34,10 @@ separate page: it never sees files opened in FormatReader.
   很重要; 重要, 尽快 → 重要). More important notes come first within a day.
 - 完成情况: a remark under each note, in another typeface (Kaiti / italic).
 - A file dropped on the page becomes one line, "处理：<file name>". Only the name is read.
-- Watch, calendar (Chinese lunar dates and festivals on Chinese browsers), and a summary
-  for this or last week / month or any dates, to copy or print.
+- Watch, calendar (Chinese lunar dates and festivals in Chinese), and a summary for this or last
+  week / month or any dates: totals, then day by day what was done (✓) and not (○), with each
+  note's 完成情况. The summary can be edited in place before copying or printing; edits stay in
+  the summary, the notes are not changed (the user's choice).
 - Month end: on a month's last day (or the first visit after it) the page downloads that
   month's copy once (`记事本-2026年11月.json`, restorable with Import) and offers "发送到邮箱":
   a `mailto:` link opens the visitor's own mail app with the month's summary filled in, to the

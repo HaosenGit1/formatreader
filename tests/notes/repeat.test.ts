@@ -59,12 +59,12 @@ describe('the next time', () => {
 
 describe('labels', () => {
   test('Chinese and English', () => {
-    expect(repeatLabel({ f: 'week', n: 1 }, '2026-12-16', true)).toBe('每周三');
-    expect(repeatLabel({ f: 'week', n: 2 }, '2026-12-11', true)).toBe('每两周 · 周五');
-    expect(repeatLabel({ f: 'month', n: 1, d: 15 }, '2026-12-15', true)).toBe('每月15日');
-    expect(repeatLabel({ f: 'month', n: 1, d: 0 }, '2026-12-31', true)).toBe('每月最后一天');
-    expect(repeatLabel({ f: 'month', n: 1, d: 1 }, '2027-01-01', false)).toBe('Monthly, on the 1st');
-    expect(repeatLabel({ f: 'week', n: 1 }, '2026-12-14', false)).toBe('Every Mon');
+    expect(repeatLabel({ f: 'week', n: 1 }, '2026-12-16', 'zh')).toBe('每周三');
+    expect(repeatLabel({ f: 'week', n: 2 }, '2026-12-11', 'zh')).toBe('每两周 · 周五');
+    expect(repeatLabel({ f: 'month', n: 1, d: 15 }, '2026-12-15', 'zh')).toBe('每月15日');
+    expect(repeatLabel({ f: 'month', n: 1, d: 0 }, '2026-12-31', 'zh')).toBe('每月最后一天');
+    expect(repeatLabel({ f: 'month', n: 1, d: 1 }, '2027-01-01', 'en')).toBe('Monthly, on the 1st');
+    expect(repeatLabel({ f: 'week', n: 1 }, '2026-12-14', 'en')).toBe('Every Mon');
   });
   test('repeats survive storage and sync; broken ones are dropped', () => {
     const [a, b] = clean([
@@ -73,5 +73,27 @@ describe('labels', () => {
     ]);
     expect(a.repeat).toEqual({ f: 'week', n: 1 });
     expect(b.repeat).toBeUndefined();
+  });
+});
+
+describe('Spanish repeats', () => {
+  test.each([
+    ['tomar la medicina todos los días', { f: 'day', n: 1 }, '2026-12-10'],
+    ['cada día revisar alarmas', { f: 'day', n: 1 }, '2026-12-10'],
+    ['reunión cada miércoles', { f: 'week', n: 1 }, '2026-12-16'],
+    ['todos los lunes informe', { f: 'week', n: 1 }, '2026-12-14'],
+    ['cada dos viernes', { f: 'week', n: 2 }, '2026-12-11'],
+    ['fichar en días laborables', { f: 'weekday', n: 1 }, '2026-12-10'],
+    ['pagar la tarjeta el día 15 de cada mes', { f: 'month', n: 1, d: 15 }, '2026-12-15'],
+    ['revisar cuentas a fin de cada mes', { f: 'month', n: 1, d: 0 }, '2026-12-31'],
+    ['regar cada 3 días', { f: 'day', n: 3 }, '2026-12-10'],
+    ['limpieza quincenal', { f: 'week', n: 2 }, '2026-12-10'],
+    ['informe semanal', { f: 'week', n: 1 }, '2026-12-10'],
+    ['cuota mensual', { f: 'month', n: 1, d: 10 }, '2026-12-10'],
+    ['seguro cada año', { f: 'year', n: 1 }, '2026-12-10'],
+  ])('%s', (text, repeat, due) => expect(r(text)).toEqual({ repeat, due }));
+  test('labels', () => {
+    expect(repeatLabel({ f: 'week', n: 1 }, '2026-12-16', 'es')).toBe('Cada miércoles');
+    expect(repeatLabel({ f: 'month', n: 1, d: 15 }, '2026-12-15', 'es')).toBe('Cada mes, día 15');
   });
 });

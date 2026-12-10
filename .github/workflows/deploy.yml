@@ -40,7 +40,7 @@ jobs:
       - name: Upload (versioned files first, then the page; old versioned files are kept so open tabs keep working)
         run: |
           aws s3 sync dist/assets "s3://${{ vars.SITE_BUCKET }}/assets" --cache-control "public, max-age=31536000, immutable" --only-show-errors
-          aws s3 sync dist "s3://${{ vars.SITE_BUCKET }}" --exclude "assets/*" --exclude "FormatReader.html" --delete --cache-control "public, max-age=0, must-revalidate" --only-show-errors
+          aws s3 sync dist "s3://${{ vars.SITE_BUCKET }}" --exclude "assets/*" --exclude "FormatReader.html" --exclude "models/*" --delete --cache-control "public, max-age=0, must-revalidate" --only-show-errors
           # The portable file now lives on GitHub Releases (job below). Old links to
           # formatreader.com/FormatReader.html get a tiny page that forwards there.
           printf '%s' '<!doctype html><meta charset="utf-8"><title>FormatReader portable</title><meta http-equiv="refresh" content="0; url=https://github.com/HaosenGit1/formatreader/releases/download/portable/FormatReader.html"><p><a href="https://github.com/HaosenGit1/formatreader/releases/download/portable/FormatReader.html">Download FormatReader.html</a></p>' \

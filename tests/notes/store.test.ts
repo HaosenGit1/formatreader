@@ -56,6 +56,10 @@ describe('importance (two levels)', () => {
     ['尽快整理材料', 1],
     ['an important meeting', 1],
     ['买牛奶', 0],
+    ['urgente: enviar el presupuesto', 2],
+    ['muy importante la reunión', 2],
+    ['importante: pagar el seguro', 1],
+    ['comprar pan', 0],
   ])('%s → %s', (text, want) => expect(detectPri(text)).toBe(want));
   test('old notes get it from their words; a cleared one stays cleared', () => {
     const [a, b, c] = clean([{ id: 'a', text: '紧急 发货', created: 1 }, { id: 'b', text: '紧急 发货', created: 1, pri: 0 }, { id: 'c', text: 'x', created: 1, pri: 1 }]);

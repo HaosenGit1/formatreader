@@ -85,7 +85,8 @@ function offlinePlugin(): Plugin {
     closeBundle() {
       const walk = (dir: string): string[] =>
         readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [relative(outDir, join(dir, f)).split('\\').join('/')]));
-      const files = walk(outDir).filter((f) => f !== 'sw.js' && !f.startsWith('.')).sort();
+      // models/ (offline voice) is fetched by the notes page itself, only when asked for: not part of offline storage.
+      const files = walk(outDir).filter((f) => f !== 'sw.js' && !f.startsWith('.') && !f.startsWith('models/')).sort();
       // Vite drops chunks that only carried CSS after the bundle is generated: keep real files only.
       for (const v of Object.values(viewers)) for (const k of ['base', 'all'] as const) v[k] = v[k].filter((f) => files.includes(f));
       const html = readFileSync(join(outDir, 'index.html'), 'utf8');
@@ -104,7 +105,7 @@ function offlinePlugin(): Plugin {
         const b = readFileSync(join(outDir, f));
         return /\.(js|css|html|json|svg|mjs)$/.test(f) ? gzipSync(b).length : b.length;
       };
-      const totalBytes = files.reduce((n, f) => n + sizeOf(f), 0);
+      const totalBytes = files.filter((f) => !/^vendor\/(ruffle|ort)-/.test(f)).reduce((n, f) => n + sizeOf(f), 0);
       const version = createHash('sha256').update(files.map((f) => f + ':' + statSync(join(outDir, f)).size).join('\n') + html).digest('hex').slice(0, 12);
       const sw = readFileSync('scripts/sw-template.js', 'utf8')
         .replace("'__VERSION__'", JSON.stringify(version))
@@ -221,6 +222,7 @@ export default defineConfig(({ mode }) =>
       }
     : {
         base: './',
+        define: { __ORT_DIR__: JSON.stringify(`vendor/ort-${JSON.parse(readFileSync('node_modules/onnxruntime-web/package.json', 'utf8')).version}/`) },
         plugins: [formatsPagePlugin(), analyticsCspPlugin(loadEnv(mode, process.cwd(), 'VITE_').VITE_GA_ID), offlinePlugin()],
         build: {
           // Older in-app browsers too (WeChat / QQ / 腾讯 X5 on Android are often a few Chrome versions behind).

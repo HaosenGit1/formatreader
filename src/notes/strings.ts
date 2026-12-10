@@ -1,7 +1,31 @@
-/** Every word on the notes page, in English and Chinese (the page follows the browser's language). */
-import { strings } from '../core/i18n';
+/**
+ * Every word on the notes page, in English and Chinese here and Spanish in strings-es.ts.
+ * The page uses the language chosen in its language bar, else the browser's first language
+ * (Chinese, Spanish, otherwise English).
+ */
+import { ES } from './strings-es';
 
-export const s = strings({
+export type NoteLang = 'zh' | 'en' | 'es';
+export const LANGS: NoteLang[] = ['zh', 'en', 'es'];
+const LANG_KEY = 'fr.notes.uilang';
+
+function pickLang(): NoteLang {
+  try {
+    const chosen = localStorage.getItem(LANG_KEY);
+    if (chosen === 'zh' || chosen === 'en' || chosen === 'es') return chosen;
+  } catch {
+    /* private mode */
+  }
+  const first = (typeof navigator === 'undefined' ? '' : (navigator.languages?.[0] ?? navigator.language)) || '';
+  return /^zh/i.test(first) ? 'zh' : /^es/i.test(first) ? 'es' : 'en';
+}
+/** The page's language. */
+export const L: NoteLang = pickLang();
+export function setLang(l: NoteLang) {
+  localStorage.setItem(LANG_KEY, l);
+}
+
+const DICT = {
   title: { en: 'Notes', zh: '记事本' },
   placeholder: { en: 'Write something…', zh: '记点什么…' },
   speak: { en: 'Speak', zh: '说话' },
@@ -72,6 +96,8 @@ export const s = strings({
   copy: { en: 'Copy', zh: '复制' },
   print: { en: 'Print', zh: '打印' },
   copied: { en: 'Copied', zh: '已复制' },
+  editHint: { en: 'Click any line to adjust it — changes stay in this summary (copy and print use them); your notes are not changed.', zh: '点任意一行即可修改——只改这份汇总（复制、打印都用修改后的），不会改动记事。' },
+  dropEdits: { en: 'Discard your changes to this summary?', zh: '放弃对这份汇总的修改？' },
   pickDates: { en: 'Pick the dates', zh: '请选日期' },
   close: { en: 'Close', zh: '关闭' },
   // sync: Face ID + a chosen day
@@ -109,9 +135,25 @@ export const s = strings({
   allNotes: { en: 'All notes', zh: '全部记事' },
   langZh: { en: 'Chinese', zh: '中文' },
   langEn: { en: 'English', zh: '英文' },
+  langEs: { en: 'Spanish', zh: '西班牙语' },
+  language: { en: 'Language', zh: '语言' },
   year: { en: 'Year', zh: '年' },
   monthWord: { en: 'Month', zh: '月' },
   dayWord: { en: 'Day', zh: '日' },
+  offlineVoice: { en: 'Offline voice', zh: '离线语音' },
+  offlineWhy: { en: 'Speak without internet: about {n} MB, downloaded once and kept on this device. Your voice never leaves it.', zh: '不联网也能说话记事：约 {n}MB，只下载一次，存在这台设备上。声音不会离开设备。' },
+  offlineDownload: { en: 'Download (about {n} MB)', zh: '下载（约 {n}MB）' },
+  downloading: { en: 'Downloading…', zh: '下载中…' },
+  offlineDone: { en: 'Offline voice is ready. Tap Speak, talk, and pause — the note is added.', zh: '离线语音已就绪。点“说话”，说完停一下，就会自动添加。' },
+  offlineIsOn: { en: 'Offline voice is on', zh: '离线语音已开启' },
+  offlineIsOff: { en: 'Offline voice is off (online voice is used)', zh: '离线语音已关闭（使用在线语音）' },
+  offlineTurnOn: { en: 'Turn on', zh: '开启' },
+  offlineTurnOff: { en: 'Turn off', zh: '关闭' },
+  offlineRemove: { en: 'Remove from this device', zh: '从这台设备删除' },
+  offlineRemoved: { en: 'Removed', zh: '已删除' },
+  offlineFailed: { en: 'Offline voice did not work — try again', zh: '离线识别没成功，再试一次' },
+  thinking: { en: 'Writing it down…', zh: '识别中…' },
+  sayPause: { en: 'Speak, then pause', zh: '说完停一下即可' },
   noAccountHere: { en: 'No sync on this device yet.', zh: '这台设备还没有同步。' },
   newSync: { en: 'Turn on sync', zh: '开启同步' },
   turnOn: { en: 'Turn on', zh: '开启' },
@@ -166,4 +208,10 @@ export const s = strings({
   accountGone: { en: 'This sync account no longer exists', zh: '同步账号已不存在' },
   accountGoneText: { en: 'Your notes on this device are all here. Turn sync on again to keep them in sync.', zh: '这台设备上的记事都在。重新开启同步即可继续同步。' },
   unknownPasskey: { en: 'This passkey has no account', zh: '这个通行密钥没有账号' },
-});
+};
+
+type Key = keyof typeof DICT;
+// Spanish must have every key (and no others).
+const _es: Record<Key, string> = ES;
+
+export const s = (key: Key): string => (L === 'es' ? _es[key] : DICT[key][L]);

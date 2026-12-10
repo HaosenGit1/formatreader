@@ -14,6 +14,9 @@ const copies = [
   { name: 'libarchive.js', files: ['dist/worker-bundle.js', 'dist/libarchive.wasm'] },
   // Flash (SWF) player: loads its own core and WebAssembly from this folder.
   { name: '@ruffle-rs/ruffle', dir: 'ruffle', files: ruffleFiles },
+  // Notes' offline voice (Whisper via transformers.js): the ONNX runtime it loads by URL.
+  // Downloaded only when a visitor turns offline voice on; not part of "store everything".
+  { name: 'onnxruntime-web', dir: 'ort', files: ['dist/ort-wasm-simd-threaded.asyncify.wasm', 'dist/ort-wasm-simd-threaded.asyncify.mjs', 'dist/ort-wasm-simd-threaded.jsep.wasm', 'dist/ort-wasm-simd-threaded.jsep.mjs'] },
 ];
 
 for (const { name, dir: short, files } of copies) {

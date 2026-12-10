@@ -30,6 +30,14 @@ const EN_NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', '
 const EN_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const EN_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const P = `(\\d{1,2}|${EN_NUM.join('|')}|a)`;
+// Spanish
+const ES_NUM: Record<string, number> = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, quince: 15, veinte: 20, treinta: 30 };
+const ES_N = `(\\d{1,2}|${Object.keys(ES_NUM).join('|')})`;
+const esNum = (s: string) => (/^\d+$/.test(s) ? Number(s) : (ES_NUM[s] ?? 1));
+/** Spanish day names, Sunday first, accents optional. */
+export const ES_DAYS = ['domingo', 'lunes', 'martes', 'mi[eé]rcoles', 'jueves', 'viernes', 's[aá]bado'];
+const ES_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const esDay = (word: string) => ES_DAYS.findIndex((d) => new RegExp(`^${d}s?$`).test(word));
 
 /** The day a note mentions, as YYYY-MM-DD, or null. */
 export function detectDate(text: string, now = new Date()): string | null {
@@ -71,6 +79,11 @@ export function detectDate(text: string, now = new Date()): string | null {
     if (x) return ymd(x);
   }
 
+  if ((m = t.match(new RegExp(`\\b(\\d{1,2})\\s+de\\s+(${ES_MONTHS.join('|')})[a-zé]*\\b`)))) {
+    const x = upcoming(ES_MONTHS.indexOf(m[2]) + 1, +m[1]);
+    if (x) return ymd(x);
+  }
+
   // Weekends, ends of month and year
   const sat = addDays(today, 6 - (today.getDay() || 7)); // Sunday: this weekend is today
   if ((m = t.match(/(下下|下个?|这个?|本)?\s*(?:周末|礼拜末|星期末)/))) {
@@ -87,8 +100,14 @@ export function detectDate(text: string, now = new Date()): string | null {
     const f = monthStart(m[1] === 'next' ? 1 : 0);
     return ymd(new Date(f.getFullYear(), f.getMonth() + 1, 0));
   }
-  if (/年\s*底|\bend of (?:the )?year\b/.test(t)) return ymd(new Date(today.getFullYear(), 11, 31));
-  if (/元旦|new year'?s day/.test(t)) return ymd(new Date(today.getFullYear() + 1, 0, 1));
+  // Spanish: (el próximo) fin de semana, fin de mes (que viene), fin de año, año nuevo
+  if ((m = t.match(/(pr[oó]ximo\s+)?fin\s+de\s+semana(\s+que\s+viene)?/))) return ymd(m[1] || m[2] ? addDays(sat, 7) : sat < today ? today : sat);
+  if ((m = t.match(/(?:fin|final)\s+de(?:l)?\s+mes(\s+que\s+viene|\s+pr[oó]ximo)?/))) {
+    const f = monthStart(m[1] ? 1 : 0);
+    return ymd(new Date(f.getFullYear(), f.getMonth() + 1, 0));
+  }
+  if (/年\s*底|\bend of (?:the )?year\b|(?:fin|final)\s+de(?:l)?\s+a[ñn]o/.test(t)) return ymd(new Date(today.getFullYear(), 11, 31));
+  if (/元旦|new year'?s day|a[ñn]o\s+nuevo/.test(t)) return ymd(new Date(today.getFullYear() + 1, 0, 1));
   if ((m = t.match(new RegExp(`(下下个?|下个?|这个?|本)\\s*月\\s*${NUM}\\s*[号日]`)))) {
     const f = monthStart(m[1].startsWith('下下') ? 2 : m[1].startsWith('下') ? 1 : 0);
     const x = valid(f.getFullYear(), f.getMonth() + 1, num(m[2]));
@@ -105,9 +124,12 @@ export function detectDate(text: string, now = new Date()): string | null {
   if ((m = t.match(new RegExp(`${NUM}\\s*个\\s*月\\s*(?:之|以)?后`)))) return monthsLater(num(m[1]));
   if ((m = t.match(new RegExp(`\\bin\\s+${P}\\s+months?\\b`)))) return monthsLater(n(m[1]));
 
+  if ((m = t.match(new RegExp(`\\b(?:en|dentro\\s+de)\\s+${ES_N}\\s+semanas?\\b`)))) return ymd(addDays(today, 7 * esNum(m[1])));
+  if ((m = t.match(new RegExp(`\\b(?:en|dentro\\s+de)\\s+${ES_N}\\s+(?:mes|meses)\\b`)))) return monthsLater(esNum(m[1]));
+
   // Weeks without a day: next Monday
   if ((m = t.match(/(下下|下个?)\s*(?:周|星期|礼拜)(?![一二三四五六日天1-7末])/))) return ymd(addDays(monday, m[1].startsWith('下下') ? 14 : 7));
-  if (/\bnext week\b/.test(t)) return ymd(addDays(monday, 7));
+  if (/\bnext week\b|(?:la\s+)?semana\s+(?:que\s+viene|pr[oó]xima)|pr[oó]xima\s+semana/.test(t)) return ymd(addDays(monday, 7));
 
   // Days of the week
   if ((m = t.match(/(下下|下个?|这个?|本)?\s*(?:周|星期|礼拜)([一二三四五六日天1-7])/))) {
@@ -125,9 +147,30 @@ export function detectDate(text: string, now = new Date()): string | null {
     return ymd(addDays(today, k));
   }
 
+  if ((m = t.match(new RegExp(`\\b(pr[oó]ximo\\s+|este\\s+)?(${ES_DAYS.join('|')})(\\s+que\\s+viene|\\s+pr[oó]ximo)?\\b`)))) {
+    let k = esDay(m[2]) - today.getDay();
+    const next = (m[1] && !m[1].startsWith('este')) || !!m[3];
+    if (k < 0 || (k === 0 && next)) k += 7;
+    return ymd(addDays(today, k));
+  }
+
   // Days from now, tomorrow, today
   if ((m = t.match(new RegExp(`${NUM}\\s*天\\s*(?:之|以)?后`)))) return ymd(addDays(today, num(m[1])));
   if ((m = t.match(new RegExp(`\\bin\\s+${P}\\s+days?\\b`)))) return ymd(addDays(today, n(m[1])));
+  if ((m = t.match(new RegExp(`\\b(?:en|dentro\\s+de)\\s+${ES_N}\\s+d[ií]as?\\b`)))) return ymd(addDays(today, esNum(m[1])));
+  if (/pasado\s+ma[ñn]ana/.test(t)) return ymd(addDays(today, 2));
+  // "mañana" is tomorrow — but "esta mañana" is this morning, "por/de la mañana" just "in the morning".
+  if (/(?<!(?:esta|la|las|cada|toda|todas)\s)\bma[ñn]ana\b/.test(t)) return ymd(addDays(today, 1));
+  if (/\bhoy\b|esta\s+(?:ma[ñn]ana|tarde|noche)/.test(t)) return ymd(today);
+  if ((m = t.match(new RegExp(`\\bel\\s+d[ií]a\\s+${ES_N}\\b`)))) {
+    const d = esNum(m[1]);
+    let x = valid(today.getFullYear(), today.getMonth() + 1, d);
+    if (x && x < today) {
+      const nx = monthStart(1);
+      x = valid(nx.getFullYear(), nx.getMonth() + 1, d);
+    }
+    if (x) return ymd(x);
+  }
   if (/大后天/.test(t)) return ymd(addDays(today, 3));
   if (/后天|day after tomorrow/.test(t)) return ymd(addDays(today, 2));
   if (/明天|明早|明晚|明日|明儿|\btomorrow\b/.test(t)) return ymd(addDays(today, 1));

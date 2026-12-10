@@ -97,8 +97,8 @@ export const dayOf = (n: Note) => n.due ?? ymd(new Date(n.created));
 
 /** Importance said or written: 2 = 很重要 (紧急, 马上…), 1 = 重要 (尽快…), 0 = none. */
 export function detectPri(text: string): 0 | 1 | 2 {
-  if (/很重要|非常重要|特别重要|十分重要|极其重要|最重要|紧急|加急|很急|特急|急件|马上|立刻|立即|urgent|asap|critical|very important|top priority/i.test(text)) return 2;
-  if (/重要|尽快|要紧|\bimportant\b|\bpriority\b|\bsoon as possible\b/i.test(text)) return 1;
+  if (/很重要|非常重要|特别重要|十分重要|极其重要|最重要|紧急|加急|很急|特急|急件|马上|立刻|立即|urgent|asap|critical|very important|top priority|muy importante|urgent[eí]|urgentísim[oa]|cuanto antes|lo antes posible|de inmediato|inmediatamente|ya mismo|prioridad (?:alta|m[aá]xima)/i.test(text)) return 2;
+  if (/重要|尽快|要紧|\bimportant\b|\bpriority\b|\bsoon as possible\b|importante|prioritari[oa]/i.test(text)) return 1;
   return 0;
 }
 export type Tone = 'overdue' | 'today' | 'urgent' | 'soon' | 'later' | 'none' | 'done';

@@ -21,7 +21,8 @@ describe('notes sync scope', () => {
   test('notes code never imports the file viewer', () => {
     for (const f of readdirSync(join(process.cwd(), 'src/notes'))) {
       const imports = [...src(f).matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-      for (const i of imports) expect(i, `${f} imports ${i}`).toMatch(/^\.\/|^\.\.\/(style\.css|core\/(dom|i18n|analytics)|offline\/register)$/);
+      // Besides its own files: offline voice (speech model runtime, traditional→simplified Chinese).
+      for (const i of imports) expect(i, `${f} imports ${i}`).toMatch(/^\.\/|^\.\.\/(style\.css|core\/(dom|i18n|analytics)|offline\/register)$|^@huggingface\/transformers$|^opencc-js\/t2cn$/);
     }
   });
   test('what is sent is the sealed blob, never the notes', () => {

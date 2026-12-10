@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <!-- Only this app's own scripts. connect-src 'self': the notes sync API on this site, nothing else. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'self'" />
+    <!-- Only this app's own scripts (+ WebAssembly for offline voice). connect-src 'self': the notes sync API and the voice model on this site, nothing else. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'self'" />
     <title>Notes — FormatReader</title>
     <meta name="description" content="Notes with voice input, dates understood from what you say, a calendar and weekly or monthly summaries. Works offline; optional sync with a passkey, end-to-end encrypted." />
     <meta name="theme-color" content="#f6f6f8" media="(prefers-color-scheme: light)" />
@@ -18,6 +18,7 @@
     <header class="site-header">
       <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">F</span><span class="brand-name">FormatReader</span></a>
       <nav class="nt-head">
+        <select class="nt-uilang" id="uiLang"></select>
         <span class="nt-sum" id="summary"></span>
         <button class="nt-link" id="calToggle" type="button"></button>
         <button class="btn" id="reportBtn" type="button"></button>
@@ -66,7 +67,7 @@
             <textarea id="input" rows="1"></textarea>
             <div class="nt-tools">
               <button class="btn nt-mic" id="mic" type="button"></button>
-              <span class="nt-lang" role="group"><button type="button" data-lang="zh-CN"></button><button type="button" data-lang="en-US"></button></span>
+              <span class="nt-lang" role="group"><button type="button" data-lang="zh-CN"></button><button type="button" data-lang="en-US"></button><button type="button" data-lang="es-ES"></button></span>
               <span class="nt-chip" id="chip" role="button" tabindex="0"><span id="chipText"></span></span>
               <button class="nt-chip nt-repchip" id="repChip" type="button"></button>
               <button class="nt-chip nt-prichip" id="priChip" type="button"></button>
@@ -100,6 +101,7 @@
         <div class="nt-seg" id="rpSeg"></div>
         <span class="nt-rp-dates"><button type="button" class="nt-datebtn" id="rpFrom"></button> <span id="rpTo-label"></span> <button type="button" class="nt-datebtn" id="rpTo"></button></span>
       </div>
+      <p class="nt-rp-hint" id="rpHint"></p>
       <div class="nt-rp-body" id="rpBody" tabindex="-1"></div>
       <div class="nt-rp-foot"><button class="btn" id="rpCopy" type="button"></button><button class="btn btn-primary" id="rpPrint" type="button"></button></div>
     </dialog>

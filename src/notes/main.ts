@@ -8,17 +8,26 @@ import '../style.css';
 import './notes.css';
 import { startAnalytics } from '../core/analytics';
 import { h } from '../core/dom';
-import { lang } from '../core/i18n';
 import { registerOffline } from '../offline/register';
 import { exportNotes, readNotesFile } from './backup';
 import { addDays, dayStart, daysFrom, detectDate, festival, fromYmd, lunar, pad, ymd } from './dates';
-import { s } from './strings';
+import { L, LANGS, s, setLang, type NoteLang } from './strings';
 import { dayOf, detectPri, loadLocal, merge, ORDER, saveLocal, sorted, tone, uid, visible, type Note } from './store';
 import * as sync from './sync';
 import { STOP_ALONE, STOP_END } from './voice-words';
+import { listenOffline, loadOffline, forgetOffline, MODEL_MB, offlineReady, type Listening } from './offline-voice';
 import { detectRepeat, nextOpen, occurrences, PRESETS, presetLabel, repeatLabel, withDay, type Repeat } from './repeat';
 
-const zh = lang() === 'zh';
+const zh = L === 'zh';
+const es = L === 'es';
+const LOCALE = zh ? 'zh-CN' : es ? 'es' : 'en';
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** "December 2026" / "2026年12月" / "Diciembre de 2026" */
+const monthTitle = (d: Date) => (zh ? `${d.getFullYear()}年${d.getMonth() + 1}月` : cap(d.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' })));
+/** Monday-first weekday letters for calendars. */
+const WEEK_HEADS = zh ? [...'一二三四五六日'] : es ? ['L', 'M', 'X', 'J', 'V', 'S', 'D'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const WEEK_ES = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const MONTHS_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const fill = (text: string, n: number | string) => text.replace('{n}', String(n));
 const WEEK_ZH = '日一二三四五六';
@@ -26,13 +35,13 @@ const WEEK_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthDay = (d: string) => {
   const x = fromYmd(d);
-  return zh ? `${x.getMonth() + 1}月${x.getDate()}日` : `${MONTHS_EN[x.getMonth()]} ${x.getDate()}`;
+  return zh ? `${x.getMonth() + 1}月${x.getDate()}日` : es ? `${x.getDate()} ${MONTHS_ES[x.getMonth()]}` : `${MONTHS_EN[x.getMonth()]} ${x.getDate()}`;
 };
-const weekday = (d: string) => (zh ? `周${WEEK_ZH[fromYmd(d).getDay()]}` : WEEK_EN[fromYmd(d).getDay()]);
+const weekday = (d: string) => (zh ? `周${WEEK_ZH[fromYmd(d).getDay()]}` : (es ? WEEK_ES : WEEK_EN)[fromYmd(d).getDay()]);
 const COLON = zh ? '：' : ': ';
-const fullDate = (d: Date) => (zh ? `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 星期${WEEK_ZH[d.getDay()]}` : d.toLocaleDateString('en', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }));
+const fullDate = (d: Date) => (zh ? `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 星期${WEEK_ZH[d.getDay()]}` : cap(d.toLocaleDateString(LOCALE, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })));
 
-if (zh) document.documentElement.lang = 'zh-CN';
+document.documentElement.lang = zh ? 'zh-CN' : es ? 'es' : 'en';
 document.title = `${s('title')} — FormatReader`;
 
 // ------------------------------------------------------------------ state
@@ -121,7 +130,7 @@ function pickDate(anchor: HTMLElement, current: string | null, onPick: (d: strin
     onPick(d);
   };
   const draw = () => {
-    const title = zh ? `${month.getFullYear()}年${month.getMonth() + 1}月` : month.toLocaleDateString('en', { month: 'long', year: 'numeric' });
+    const title = monthTitle(month);
     const nav = (k: number) => {
       const b = h('button', { type: 'button', class: 'nt-dp-nav', 'aria-label': k < 0 ? s('prevMonth') : s('nextMonth') }, k < 0 ? '‹' : '›');
       b.onclick = () => ((month = new Date(month.getFullYear(), month.getMonth() + k, 1)), draw());
@@ -130,7 +139,7 @@ function pickDate(anchor: HTMLElement, current: string | null, onPick: (d: strin
     const lead = (month.getDay() + 6) % 7;
     const first = addDays(month, -lead);
     const days = Math.ceil((lead + new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()) / 7) * 7;
-    const heads = zh ? [...'一二三四五六日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const heads = WEEK_HEADS;
     const grid = h('div', { class: 'nt-cal-grid' }, ...heads.map((w) => h('div', { class: 'nt-wd' }, w)));
     for (let i = 0; i < days; i++) {
       const d = addDays(first, i);
@@ -174,7 +183,7 @@ function popMenu(anchor: HTMLElement, items: Array<[string, () => void, boolean?
 }
 const sameRepeat = (a: Repeat | null | undefined, b: Repeat | null | undefined) => (!a && !b) || (!!a && !!b && a.f === b.f && a.n === b.n);
 function repeatItems(current: Repeat | null | undefined, pick: (r: Repeat | null) => void): Array<[string, () => void, boolean?]> {
-  return PRESETS.map(({ key, r }) => [presetLabel(key, zh), () => pick(r), sameRepeat(current, r)]);
+  return PRESETS.map(({ key, r }) => [presetLabel(key, L), () => pick(r), sameRepeat(current, r)]);
 }
 
 // Importance: ☆ none, ★ 重要, ★★ 很重要 — click to step through.
@@ -230,7 +239,7 @@ function row(n: Note): HTMLElement {
     e.stopPropagation();
     pickDate(badge, n.due, (d) => update(n.id, { due: d, dueAuto: false, ...(d ? {} : { repeat: undefined }) }));
   };
-  const rep = n.repeat && !n.done ? h('button', { type: 'button', class: 'nt-rep', title: s('repeat') }, `↻ ${repeatLabel(n.repeat, n.due, zh)}`) : null;
+  const rep = n.repeat && !n.done ? h('button', { type: 'button', class: 'nt-rep', title: s('repeat') }, `↻ ${repeatLabel(n.repeat, n.due, L)}`) : null;
   if (rep)
     rep.onclick = (e) => {
       e.stopPropagation();
@@ -321,10 +330,10 @@ interface Group {
 function ghostRow(n: Note): HTMLElement {
   const li = h(
     'li',
-    { class: 'nt-ghost', title: `${s('nextRound')} · ${repeatLabel(n.repeat!, n.due, zh)}` },
+    { class: 'nt-ghost', title: `${s('nextRound')} · ${repeatLabel(n.repeat!, n.due, L)}` },
     h('span', { class: 'nt-ghost-mark' }, '↻'),
     h('span', { class: 'nt-ghost-text' }, n.text),
-    h('span', { class: 'nt-ghost-rep' }, repeatLabel(n.repeat!, n.due, zh)),
+    h('span', { class: 'nt-ghost-rep' }, repeatLabel(n.repeat!, n.due, L)),
   );
   li.onclick = () => {
     const real = document.querySelector<HTMLElement>(`.nt-item[data-id="${CSS.escape(n.id)}"]`);
@@ -373,13 +382,14 @@ function dayBox(g: Group) {
   return h('section', { class: `nt-group nt-daycol${g.today ? ' today' : ''}`, 'data-day': g.key }, head, body);
 }
 const narrow = () => (document.querySelector('.nt-main')?.clientWidth ?? 800) < 640;
-/** Shows a day of the strip (at the left on wide screens: yesterday stays in view for today). */
-function scrollToDay(d: string, smooth = true, start = false) {
+/** Shows a day of the strip: in the middle, with the day before and after (one day per screen on phones). */
+function scrollToDay(d: string, smooth = true) {
   const strip = document.querySelector<HTMLElement>('.nt-days');
   const col = strip?.querySelector<HTMLElement>(`[data-day="${d}"]`);
   if (!strip || !col) return false;
-  const target = narrow() || !start ? col : (col.previousElementSibling as HTMLElement | null) ?? col;
-  strip.scrollTo({ left: target.offsetLeft - strip.offsetLeft, behavior: smooth ? 'smooth' : 'auto' });
+  // Wide screens: the day in the middle, the day before and after beside it. Phones: that day.
+  const left = narrow() ? col.offsetLeft - strip.offsetLeft : col.offsetLeft - strip.offsetLeft - (strip.clientWidth - col.offsetWidth) / 2;
+  strip.scrollTo({ left: Math.max(0, left), behavior: smooth ? 'smooth' : 'auto' });
   if (smooth) {
     col.classList.remove('nt-flash-col');
     void col.offsetWidth;
@@ -398,10 +408,10 @@ function stripBox(strip: HTMLElement) {
   const back = h('button', { type: 'button', class: 'nt-strip-btn nt-strip-today' }, s('today'));
   prev.onclick = () => step(-1);
   next.onclick = () => step(1);
-  back.onclick = () => scrollToDay(ymd(dayStart()), true, true);
+  back.onclick = () => scrollToDay(ymd(dayStart()));
   const sync = () => {
     const todayCol = strip.querySelector<HTMLElement>('.nt-daycol.today');
-    const home = todayCol ? (narrow() ? todayCol.offsetLeft : ((todayCol.previousElementSibling as HTMLElement | null)?.offsetLeft ?? 0)) - strip.offsetLeft : 0;
+    const home = todayCol ? Math.max(0, narrow() ? todayCol.offsetLeft - strip.offsetLeft : todayCol.offsetLeft - strip.offsetLeft - (strip.clientWidth - todayCol.offsetWidth) / 2) : 0;
     back.hidden = Math.abs(strip.scrollLeft - home) < 30;
     prev.toggleAttribute('disabled', strip.scrollLeft < 5);
     next.toggleAttribute('disabled', strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 5);
@@ -448,7 +458,7 @@ function render() {
     const keep = old ? old.scrollLeft : null;
     list.replaceChildren(...[earlier.items.length ? groupBox(earlier) : null, stripBox(strip), later.items.length ? groupBox(later) : null].filter((x): x is HTMLElement => !!x));
     if (keep !== null) strip.scrollLeft = keep;
-    else requestAnimationFrame(() => scrollToDay(todayS, false, true));
+    else requestAnimationFrame(() => scrollToDay(todayS, false));
   }
   const filter = $('filter');
   filter.hidden = !selectedDay;
@@ -491,7 +501,7 @@ function renderCalendar() {
   const today = dayStart();
   const todayS = ymd(today);
   const first = view ?? new Date(today.getFullYear(), today.getMonth(), 1);
-  $('calTitle').textContent = zh ? `${first.getFullYear()}年${first.getMonth() + 1}月` : first.toLocaleDateString('en', { month: 'long', year: 'numeric' });
+  $('calTitle').textContent = monthTitle(first);
   ($('calToday') as HTMLButtonElement).disabled = !view;
   const byDay: Record<string, Note[]> = {};
   for (const n of live()) if (!n.done) (byDay[dayOf(n)] ??= []).push(n);
@@ -502,7 +512,7 @@ function renderCalendar() {
   const lead = (first.getDay() + 6) % 7; // weeks start on Monday
   const inMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const start = addDays(first, -lead);
-  const heads = zh ? [...'一二三四五六日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const heads = WEEK_HEADS;
   const cells: HTMLElement[] = heads.map((w) => h('div', { class: 'nt-wd' }, w));
   for (let i = 0; i < Math.ceil((lead + inMonth) / 7) * 7; i++) {
     const d = addDays(start, i);
@@ -625,7 +635,7 @@ function refreshComposer() {
   const repeat = composerRepeat();
   const rc = $('repChip');
   rc.className = `nt-chip nt-repchip${repeat ? ' set' : ''}`;
-  rc.textContent = repeat ? `↻ ${repeatLabel(repeat, due, zh)}` : `↻ ${s('repeat')}`;
+  rc.textContent = repeat ? `↻ ${repeatLabel(repeat, due, L)}` : `↻ ${s('repeat')}`;
   const chip = $('chip');
   chip.classList.toggle('set', !!due);
   const label = $('chipText');
@@ -677,7 +687,7 @@ type Recog = {
 const Recognition = (window as unknown as { SpeechRecognition?: new () => Recog; webkitSpeechRecognition?: new () => Recog }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Recog }).webkitSpeechRecognition;
 let recognizer: Recog | null = null;
 let listening = false;
-let voiceLang = localStorage.getItem('fr.notes.lang') || (zh ? 'zh-CN' : 'en-US');
+let voiceLang = localStorage.getItem('fr.notes.lang') || (zh ? 'zh-CN' : es ? 'es-ES' : 'en-US');
 let base = '';
 const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
 function hint(text: string, bad = false) {
@@ -690,8 +700,85 @@ function setMic(on: boolean) {
   $('mic').classList.toggle('on', on);
   $('mic').innerHTML = on ? s('listening') : MIC + s('speak');
 }
+// Offline voice (Whisper in the page) when turned on, or when this device is offline / has no online voice.
+const OFFLINE_ON = 'fr.notes.offlineVoice';
+let offlineSession: Listening | null = null;
+const useOffline = () => offlineReady() && (localStorage.getItem(OFFLINE_ON) === 'on' || !navigator.onLine || !Recognition);
+/** What was said, without a closing phrase ("说完了", "I'm done"…) at its end. */
+const withoutStop = (t: string) => (STOP_ALONE.test(t) ? '' : t.replace(STOP_END, '')).replace(/[\s，,、]+$/, '');
+async function startOffline() {
+  base = input.value && !/\s$/.test(input.value) && !voiceLang.startsWith('zh') ? input.value + ' ' : input.value;
+  setMic(true);
+  hint(s('sayPause'));
+  offlineSession = await listenOffline(voiceLang.slice(0, 2), {
+    state: (st) => {
+      if (st === 'thinking') {
+        $('mic').innerHTML = `${s('thinking')}`;
+        hint('');
+      }
+    },
+    text: (t) => {
+      offlineSession = null;
+      setMic(false);
+      const said = withoutStop(t);
+      input.value = base + said;
+      refreshComposer();
+      if (said.trim() && !locked) submit();
+    },
+    error: (code) => {
+      offlineSession = null;
+      setMic(false);
+      hint(code === 'no-mic' ? s('micAllow') : code === 'no-speech' ? s('noSpeech') : s('offlineFailed'), code !== 'no-speech');
+    },
+  });
+}
+/** Offline voice: download (first time), turn on or off, or remove from this device. */
+function offlineVoiceDialog() {
+  if (offlineReady()) {
+    const on = localStorage.getItem(OFFLINE_ON) === 'on';
+    return dialog(
+      s('offlineVoice'),
+      line(on ? s('offlineIsOn') : s('offlineIsOff'), 'nt-code-lead'),
+      button(on ? s('offlineTurnOff') : s('offlineTurnOn'), () => {
+        localStorage.setItem(OFFLINE_ON, on ? 'off' : 'on');
+        closeDialog();
+        toast(on ? s('offlineIsOff') : s('offlineIsOn'));
+      }, true),
+      button(s('offlineRemove'), () => void forgetOffline().then(() => (localStorage.removeItem(OFFLINE_ON), closeDialog(), toast(s('offlineRemoved'))))),
+    );
+  }
+  const bar = h('div', { class: 'nt-bar' }, h('i', { style: 'width:0%' }));
+  const msg = line('');
+  const go = button(fill(s('offlineDownload'), MODEL_MB), () => {
+    go.setAttribute('disabled', '');
+    bar.hidden = false;
+    msg.textContent = s('downloading');
+    loadOffline((f) => {
+      (bar.firstChild as HTMLElement).style.width = `${Math.round(f * 100)}%`;
+      msg.textContent = `${s('downloading')} ${Math.round(f * 100)}%`;
+    }).then(
+      () => {
+        localStorage.setItem(OFFLINE_ON, 'on');
+        dialog(s('offlineVoice'), line(s('offlineDone'), 'nt-code-lead'), button(s('close'), closeDialog, true));
+      },
+      () => {
+        go.removeAttribute('disabled');
+        msg.textContent = s('offlineFailed');
+        msg.classList.add('bad');
+      },
+    );
+  }, true);
+  bar.hidden = true;
+  dialog(s('offlineVoice'), line(fill(s('offlineWhy'), MODEL_MB), 'nt-code-lead'), go, bar, msg);
+}
+
 function startListening() {
-  if (!Recognition) return hint(s('noVoice'), true);
+  if (useOffline()) return void startOffline();
+  if (!Recognition) {
+    hint(s('noVoice'), true);
+    return offlineVoiceDialog();
+  }
+  if (!navigator.onLine) return offlineVoiceDialog();
   const r = new Recognition();
   recognizer = r;
   r.lang = voiceLang;
@@ -722,6 +809,7 @@ function startListening() {
   r.onerror = (e) => {
     const why = ({ 'not-allowed': s('micAllow'), 'service-not-allowed': s('micAllow'), network: s('voiceNet'), 'no-speech': s('noSpeech'), 'audio-capture': s('noMic'), 'language-not-supported': s('voiceLang') } as Record<string, string>)[e.error];
     if (why) hint(why, e.error !== 'no-speech');
+    if (e.error === 'network' && !offlineReady()) offlineVoiceDialog();
   };
   // Listening ended (said "说完了", tapped stop, or a long silence): what was said is added — no tap on Add.
   r.onend = () => {
@@ -740,6 +828,11 @@ function startListening() {
   input.focus();
 }
 function stopListening() {
+  if (offlineSession) {
+    offlineSession.stop(); // what was said is still turned into text
+    offlineSession = null;
+    return;
+  }
   try {
     recognizer?.stop();
   } catch {
@@ -769,7 +862,7 @@ function presetRange(kind: string): [Date, Date] | null {
   return null;
 }
 function reportData() {
-  const label = rpKind === 'custom' ? '' : `${s(rpKind as 'week')}：`.replace('：', zh ? '：' : ': ');
+  const label = rpKind === 'custom' ? '' : `${s(rpKind as 'week')}${COLON}`;
   return summaryData(rpFrom, rpTo, label);
 }
 function summaryData(from: string, to: string, label = '') {
@@ -779,37 +872,102 @@ function summaryData(from: string, to: string, label = '') {
     const d = dayOf(n);
     return d >= from && d <= to;
   });
-  const byDay = (a: Note, b: Note) => dayOf(a).localeCompare(dayOf(b)) || a.created - b.created;
-  const done = inRange.filter((n) => n.done).sort(byDay);
-  const open = inRange.filter((n) => !n.done).sort(byDay);
+  const order = (a: Note, b: Note) => (b.pri ?? 0) - (a.pri ?? 0) || a.created - b.created;
+  const done = inRange.filter((n) => n.done);
+  const open = inRange.filter((n) => !n.done);
+  // Day by day: what was done, what was not.
+  const days = [...new Set(inRange.map(dayOf))].sort().map((d) => ({
+    day: d,
+    done: done.filter((n) => dayOf(n) === d).sort(order),
+    open: open.filter((n) => dayOf(n) === d).sort(order),
+  }));
   const rate = inRange.length ? Math.round((done.length / inRange.length) * 100) : 0;
-  return { done, open, total: inRange.length, rate, title: `${label}${monthDay(from)} – ${monthDay(to)}` };
+  return { done, open, days, total: inRange.length, rate, title: `${label}${monthDay(from)} – ${monthDay(to)}` };
 }
 const openStatus = (n: Note): [string, boolean] => {
-  if (!n.due) return ['', false];
+  if (!n.due) return [s('open'), false];
   const d = daysFrom(n.due);
-  return d < 0 ? [fill(s('overdue'), -d), true] : d === 0 ? [s('today'), false] : [monthDay(n.due), false];
+  return d < 0 ? [fill(s('overdue'), -d), true] : [s('open'), false];
 };
+const doneStatus = (n: Note) => (n.doneAt ? `✓ ${monthDay(ymd(new Date(n.doneAt)))}${ymd(new Date(n.doneAt)) === dayOf(n) ? '' : ''}` : '✓');
+const stars = (n: Note) => (n.pri === 2 ? '★★ ' : n.pri === 1 ? '★ ' : '');
+
+/** The summary: totals, then each day — done (✓) and not done (○) — and how each went. Editable before copying or printing. */
+let reportEdited = false;
 function renderReport() {
   for (const b of $('rpSeg').children) b.classList.toggle('on', (b as HTMLElement).dataset.r === rpKind);
   const r = reportData();
   const body = $('rpBody');
+  reportEdited = false;
   if (!r) return body.replaceChildren(h('p', { class: 'nt-none' }, s('pickDates')));
-  const line = (n: Note, isDone: boolean) => {
-    const [st, bad] = isDone ? [n.doneAt ? `✓ ${monthDay(ymd(new Date(n.doneAt)))}` : '✓', false] : openStatus(n);
-    return h('div', { class: `nt-rp-row${isDone ? ' done' : ''}` }, h('span', { class: 'mk' }, isDone ? '✓' : '○'), h('span', { class: 'd' }, `${monthDay(dayOf(n))} ${weekday(dayOf(n))}`), h('span', { class: 'tx' }, n.pri ? h('span', { class: `nt-rp-star p${n.pri}` }, n.pri === 2 ? '★★ ' : '★ ') : null, n.text, n.remark ? h('span', { class: 'nt-remark nt-rp-remark' }, n.remark) : null), h('span', { class: `st${bad ? ' bad' : ''}` }, st));
+  const row = (n: Note, isDone: boolean) => {
+    const [st, bad] = isDone ? [doneStatus(n), false] : openStatus(n);
+    return h(
+      'div',
+      { class: `nt-rp-row${isDone ? ' done' : ' open'}${bad ? ' late' : ''}` },
+      h('span', { class: 'mk', contenteditable: 'false' }, isDone ? '✓' : '○'),
+      h('span', { class: 'tx' }, n.pri ? h('span', { class: `nt-rp-star p${n.pri}` }, stars(n)) : null, n.text, n.remark ? h('span', { class: 'nt-remark nt-rp-remark' }, n.remark) : null),
+      h('span', { class: `st${bad ? ' bad' : ''}` }, st),
+    );
   };
   const stat = (num: string | number, word: string, cls = '') => h('div', { class: `nt-stat ${cls}` }, h('b', {}, String(num)), h('span', {}, word));
-  const bar = h('div', { class: 'nt-bar' }, h('i', { style: `width:${r.rate}%` }));
+  const day = (d: (typeof r.days)[number]) =>
+    h(
+      'section',
+      { class: 'nt-rp-day' },
+      h('h3', {}, `${monthDay(d.day)} ${weekday(d.day)}`, h('small', {}, `${s('done')} ${d.done.length} · ${s('open')} ${d.open.length}`)),
+      ...d.done.map((n) => row(n, true)),
+      ...d.open.map((n) => row(n, false)),
+    );
   body.replaceChildren(
     h('p', { class: 'nt-rp-title' }, r.title),
-    h('div', { class: 'nt-stats' }, stat(r.total, s('total')), stat(r.done.length, s('done'), 'good'), stat(r.open.length, s('open'), r.open.length ? 'bad' : ''), stat(`${r.rate}%`, s('rate'))),
-    bar,
-    h('section', {}, h('h3', {}, s('done'), h('small', {}, String(r.done.length))), ...(r.done.length ? r.done.map((n) => line(n, true)) : [h('p', { class: 'nt-none' }, s('none'))])),
-    h('section', {}, h('h3', {}, s('open'), h('small', {}, String(r.open.length))), ...(r.open.length ? r.open.map((n) => line(n, false)) : [h('p', { class: 'nt-none' }, s('none'))])),
+    h('div', { class: 'nt-stats', contenteditable: 'false' }, stat(r.total, s('total')), stat(r.done.length, s('done'), 'good'), stat(r.open.length, s('open'), r.open.length ? 'bad' : ''), stat(`${r.rate}%`, s('rate'))),
+    h('div', { class: 'nt-bar', contenteditable: 'false' }, h('i', { style: `width:${r.rate}%` })),
+    ...(r.days.length ? r.days.map(day) : [h('p', { class: 'nt-none' }, s('none'))]),
   );
+  // Edit freely: changes stay in this summary (copy and print use them); the notes are not changed.
+  body.contentEditable = 'true';
+  body.spellcheck = false;
+  body.oninput = () => (reportEdited = true);
+}
+/** Plain text of a summary from the notes (month-end mail, copy when not edited). */
+function reportText(r = reportData()) {
+  if (!r) return '';
+  const line = (n: Note, isDone: boolean) => {
+    const st = isDone ? doneStatus(n) : openStatus(n)[0];
+    return `  ${isDone ? '✓' : '○'} ${stars(n)}${n.text}  (${st})${n.remark ? `\n      ${s('remark')}${COLON}${n.remark}` : ''}`;
+  };
+  return [
+    `${s('summary')} ${r.title}`,
+    `${s('total')} ${r.total} · ${s('done')} ${r.done.length} · ${s('open')} ${r.open.length} · ${r.rate}%`,
+    ...r.days.flatMap((d) => ['', `${monthDay(d.day)} ${weekday(d.day)}  —  ${s('done')} ${d.done.length} · ${s('open')} ${d.open.length}`, ...d.done.map((n) => line(n, true)), ...d.open.map((n) => line(n, false))]),
+  ].join('\n');
+}
+/** Plain text of the summary as it is on screen (with the visitor's edits). */
+function shownText() {
+  const body = $('rpBody');
+  const out: string[] = [];
+  for (const el of body.children) {
+    if (el.classList.contains('nt-stats') || el.classList.contains('nt-bar')) continue;
+    if (el.classList.contains('nt-rp-day')) {
+      for (const part of el.children) {
+        if (part.tagName === 'H3') out.push('', (part as HTMLElement).innerText.replace(/\s*\n\s*/g, '  —  '));
+        else {
+          const mk = part.querySelector('.mk')?.textContent ?? '';
+          const remark = part.querySelector('.nt-rp-remark')?.textContent ?? '';
+          const tx = (part.querySelector('.tx')?.textContent ?? '').replace(remark, '').trim();
+          const st = part.querySelector('.st')?.textContent ?? '';
+          if (tx || remark) out.push(`  ${mk} ${tx}${st ? `  (${st})` : ''}${remark ? `\n      ${s('remark')}${COLON}${remark}` : ''}`);
+        }
+      }
+    } else out.push((el as HTMLElement).innerText.trim());
+  }
+  const r = reportData();
+  if (r) out.splice(1, 0, `${s('total')} ${r.total} · ${s('done')} ${r.done.length} · ${s('open')} ${r.open.length} · ${r.rate}%`);
+  return `${s('summary')} ${out.join('\n')}`;
 }
 function setRange(kind: string) {
+  if (reportEdited && $('report').hasAttribute('open') && !confirm(s('dropEdits'))) return;
   rpKind = kind;
   const range = presetRange(kind);
   if (range) {
@@ -818,23 +976,6 @@ function setRange(kind: string) {
   }
   showRange();
   renderReport();
-}
-function reportText(r = reportData()) {
-  if (!r) return '';
-  const line = (n: Note, isDone: boolean) => {
-    const st = isDone ? '' : openStatus(n)[0];
-    return `${isDone ? '✓' : '○'} ${monthDay(dayOf(n))} ${weekday(dayOf(n))}  ${n.pri === 2 ? '★★ ' : n.pri === 1 ? '★ ' : ''}${n.text}${st ? ` (${st})` : ''}${n.remark ? `\n      ${s('remark')}${COLON}${n.remark}` : ''}`;
-  };
-  return [
-    `${s('summary')} ${r.title}`,
-    `${s('total')} ${r.total} · ${s('done')} ${r.done.length} · ${s('open')} ${r.open.length} · ${r.rate}%`,
-    '',
-    `[${s('done')} ${r.done.length}]`,
-    ...(r.done.length ? r.done.map((n) => line(n, true)) : [s('none')]),
-    '',
-    `[${s('open')} ${r.open.length}]`,
-    ...(r.open.length ? r.open.map((n) => line(n, false)) : [s('none')]),
-  ].join('\n');
 }
 
 // ------------------------------------------------------------------ sync: Face ID + a chosen day
@@ -921,10 +1062,10 @@ function renderAccount() {
 // What this device verifies with: iPhone/iPad Face ID, a Mac Touch ID, others either.
 const ua = navigator.userAgent;
 const bioKind = /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'face' : /Macintosh/.test(ua) ? 'finger' : 'either';
-const bio = () => (zh ? { face: '刷脸', finger: '指纹', either: '刷脸或指纹' } : { face: 'Face ID', finger: 'Touch ID', either: 'Face ID / fingerprint' })[bioKind];
-const bioSync = () => (zh ? `${bio()}同步` : `Sync with ${bio()}`);
-const bioUnlock = () => (zh ? `${bio()}解锁` : `Unlock with ${bio()}`);
-const bioJoin = () => (zh ? `${bio()}加入` : `Join with ${bio()}`);
+const bio = () => (zh ? { face: '刷脸', finger: '指纹', either: '刷脸或指纹' } : es ? { face: 'Face ID', finger: 'Touch ID', either: 'Face ID o huella' } : { face: 'Face ID', finger: 'Touch ID', either: 'Face ID / fingerprint' })[bioKind];
+const bioSync = () => (zh ? `${bio()}同步` : es ? `Sincronizar con ${bio()}` : `Sync with ${bio()}`);
+const bioUnlock = () => (zh ? `${bio()}解锁` : es ? `Desbloquear con ${bio()}` : `Unlock with ${bio()}`);
+const bioJoin = () => (zh ? `${bio()}加入` : es ? `Unirse con ${bio()}` : `Join with ${bio()}`);
 let faceIdHere = false; // this device has Face ID / Touch ID / Windows Hello
 void (async () => {
   try {
@@ -944,7 +1085,7 @@ function menuItems(): HTMLElement[] {
     return b;
   };
   const note = h('div', { class: 'nt-menu-note' }, s('syncNote'), h('br'), h('b', {}, s('scope')));
-  const backup = [item(s('export'), () => exportNotes(notes)), item(s('import'), () => $('importFile').click()), item(s('emailSetting'), () => askEmail()), item(s('clearAll'), () => askClear(), 'warn')];
+  const backup = [item(s('export'), () => exportNotes(notes)), item(s('import'), () => $('importFile').click()), item(s('offlineVoice'), () => offlineVoiceDialog()), item(s('emailSetting'), () => askEmail()), item(s('clearAll'), () => askClear(), 'warn')];
   const out: Array<HTMLElement | null> = !a
     ? [note, faceIdHere ? item(bioSync(), () => void faceSync(), 'primary') : null, item(s('nameSignIn'), () => nameSignIn(), faceIdHere ? '' : 'primary'), h('hr'), ...backup]
     : [
@@ -999,14 +1140,14 @@ const dateField = (label: string, optional = false): Field => {
   const opt = (value: string, text: string) => h('option', { value }, text);
   const thisYear = new Date().getFullYear();
   const y = h('select', { class: 'nt-input', 'aria-label': `${label} · ${s('year')}` }, opt('', s('year')), ...Array.from({ length: thisYear - 1899 }, (_, i) => opt(String(thisYear - i), String(thisYear - i)))) as HTMLSelectElement;
-  const m = h('select', { class: 'nt-input', 'aria-label': `${label} · ${s('monthWord')}` }, opt('', s('monthWord')), ...Array.from({ length: 12 }, (_, i) => opt(pad(i + 1), zh ? `${i + 1}月` : new Date(2000, i, 1).toLocaleDateString('en', { month: 'long' })))) as HTMLSelectElement;
+  const m = h('select', { class: 'nt-input', 'aria-label': `${label} · ${s('monthWord')}` }, opt('', s('monthWord')), ...Array.from({ length: 12 }, (_, i) => opt(pad(i + 1), zh ? `${i + 1}月` : cap(new Date(2000, i, 1).toLocaleDateString(LOCALE, { month: 'long' }))))) as HTMLSelectElement;
   const d = h('select', { class: 'nt-input', 'aria-label': `${label} · ${s('dayWord')}` }, opt('', s('dayWord')), ...Array.from({ length: 31 }, (_, i) => opt(pad(i + 1), zh ? `${i + 1}日` : String(i + 1)))) as HTMLSelectElement;
   const value = () => {
     if (!y.value || !m.value || !d.value) return '';
     const ds = `${y.value}-${m.value}-${d.value}`;
     return ymd(fromYmd(ds)) === ds ? ds : ''; // 31 February is no day
   };
-  const parts = zh ? [y, m, d] : [m, d, y];
+  const parts = zh ? [y, m, d] : es ? [d, m, y] : [m, d, y];
   return {
     input: {
       get value() {
@@ -1279,8 +1420,8 @@ async function tryUnlock() {
 
 const EMAIL = 'fr.notes.email';
 const MONTHLY = 'fr.notes.monthly'; // the last month downloaded, YYYY-MM
-const monthName = (y: number, m: number) => (zh ? `${y}年${m + 1}月` : new Date(y, m, 1).toLocaleDateString('en', { month: 'long', year: 'numeric' }));
-const fileFor = (label: string) => `${zh ? '记事本' : 'Notes'}-${label}.json`;
+const monthName = (y: number, m: number) => monthTitle(new Date(y, m, 1));
+const fileFor = (label: string) => `${zh ? '记事本' : es ? 'Notas' : 'Notes'}-${label}.json`;
 
 /** Opens the visitor's own mail app with the text filled in (nothing goes through this site). */
 function mailTo(subject: string, body: string) {
@@ -1359,7 +1500,18 @@ function askClear() {
 
 function wire() {
   input.placeholder = s('placeholder');
-  for (const b of document.querySelectorAll<HTMLButtonElement>('.nt-lang button')) b.textContent = b.dataset.lang === 'zh-CN' ? s('langZh') : s('langEn');
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.nt-lang button')) b.textContent = { 'zh-CN': s('langZh'), 'en-US': s('langEn'), 'es-ES': s('langEs') }[b.dataset.lang!] ?? '';
+  // The page's language bar: each language in its own words, so anyone can find theirs.
+  const bar = $('uiLang') as HTMLSelectElement;
+  bar.setAttribute('aria-label', s('language'));
+  bar.replaceChildren(...LANGS.map((l) => h('option', { value: l }, { zh: '中文', en: 'English', es: 'Español' }[l])));
+  bar.value = L;
+  bar.onchange = () => {
+    setLang(bar.value as NoteLang);
+    // Voice follows the page's language when it changes.
+    localStorage.setItem('fr.notes.lang', { zh: 'zh-CN', en: 'en-US', es: 'es-ES' }[bar.value as NoteLang]);
+    location.reload();
+  };
   $('pageScope').textContent = s('scope');
   $('add').textContent = s('add');
   $('reportBtn').textContent = s('summary');
@@ -1370,6 +1522,7 @@ function wire() {
   $('rpTitle').textContent = s('summary');
   $('rpTo-label').textContent = s('to');
   $('rpCopy').textContent = s('copy');
+  $('rpHint').textContent = s('editHint');
   $('rpPrint').textContent = s('print');
   $('rpClose').title = $('codeClose').title = s('close');
   setMic(false);
@@ -1453,7 +1606,7 @@ function wire() {
   report.addEventListener('click', (e) => e.target === report && report.close());
   $('rpCopy').onclick = async () => {
     try {
-      await navigator.clipboard.writeText(reportText());
+      await navigator.clipboard.writeText(reportEdited ? shownText() : reportText());
       toast(s('copied'));
     } catch {
       /* clipboard refused */
@@ -1461,6 +1614,7 @@ function wire() {
   };
   $('rpPrint').onclick = () => {
     $('printArea').replaceChildren(h('h2', {}, `${s('summary')} — FormatReader`), ...[...$('rpBody').childNodes].map((x) => x.cloneNode(true)));
+    $('printArea').querySelectorAll('[contenteditable]').forEach((x) => x.removeAttribute('contenteditable'));
     report.close();
     setTimeout(() => print(), 50);
   };

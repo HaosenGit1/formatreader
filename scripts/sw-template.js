@@ -159,8 +159,9 @@ self.addEventListener('message', (event) => {
       }
       if (data === 'cache-all') {
         await writeState(cache, { ...(await readState(cache)), all: true });
-        // The Flash player (vendor/ruffle-*, ~29 MB) is online-only: not part of "store everything".
-        const ok = await store(cache, [...KNOWN].filter((f) => !/(^|\/)vendor\/ruffle-/.test(f)));
+        // The Flash player (vendor/ruffle-*, ~29 MB) is online-only, and the notes' speech engine
+        // (vendor/ort-*) comes only with offline voice: neither is part of "store everything".
+        const ok = await store(cache, [...KNOWN].filter((f) => !/(^|\/)vendor\/(ruffle|ort)-/.test(f)));
         port?.postMessage({ done: ok });
         return;
       }

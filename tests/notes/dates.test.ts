@@ -57,3 +57,30 @@ describe('lunar calendar', () => {
   test('10 Dec 2026 is 十一月初二', () => expect(lunar(NOW)).toMatchObject({ month: '十一月', dayName: '初二' }));
   test('Christmas', () => expect(festival(new Date(2026, 11, 25), lunar(new Date(2026, 11, 25)))).toBe('圣诞节'));
 });
+
+describe('Spanish', () => {
+  test.each([
+    ['llamar a mamá mañana por la tarde', '2026-12-11'],
+    ['pasado mañana', '2026-12-12'],
+    ['hoy pagar la luz', '2026-12-10'],
+    ['esta mañana el informe', '2026-12-10'],
+    ['el próximo miércoles reunión', '2026-12-16'],
+    ['el miércoles que viene', '2026-12-16'],
+    ['el viernes', '2026-12-11'],
+    ['el jueves que viene', '2026-12-17'],
+    ['la semana que viene', '2026-12-14'],
+    ['el próximo fin de semana', '2026-12-19'],
+    ['fin de mes', '2026-12-31'],
+    ['en 3 días', '2026-12-13'],
+    ['dentro de dos semanas', '2026-12-24'],
+    ['en un mes', '2027-01-10'],
+    ['el 20 de diciembre', '2026-12-20'],
+    ['5 de enero', '2027-01-05'],
+    ['el día 15', '2026-12-15'],
+    ['año nuevo', '2027-01-01'],
+  ])('%s → %s', (text, want) => expect(d(text)).toBe(want));
+  test.each(['por la mañana correr', 'cada mañana leer', 'comprar leche', 'el informe de marzo'])('%s → no date', (text) => expect(d(text)).toBeNull());
+  const stops = (s: string) => STOP_ALONE.test(s) || STOP_END.test(s);
+  test.each(['ya terminé', 'comprar pan, eso es todo', 'listo', '¡Basta!', 'nada más'])('%s stops', (s) => expect(stops(s)).toBe(true));
+  test.each(['listo para salir', 'ya llegó el paquete', 'para mañana'])('%s does not', (s) => expect(stops(s)).toBe(false));
+});

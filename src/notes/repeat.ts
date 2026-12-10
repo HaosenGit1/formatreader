@@ -82,39 +82,48 @@ const WEEK_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ord = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
-/** "每周三", "每两周 · 周三", "每月15日", "Every 2 weeks · Wed"… (the due date gives the day). */
-export function repeatLabel(r: Repeat, due: string | null, zh: boolean): string {
+const WEEK_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MONTH_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+type Lang = 'zh' | 'en' | 'es';
+
+/** "每周三", "Every 2 weeks · Wed", "Cada miércoles"… (the due date gives the day). */
+export function repeatLabel(r: Repeat, due: string | null, lang: Lang): string {
   const d = due ? fromYmd(due) : dayStart();
   const two = r.n === 2;
+  const zh = lang === 'zh';
+  const es = lang === 'es';
   switch (r.f) {
     case 'day':
-      return zh ? (r.n === 1 ? '每天' : `每${r.n}天`) : r.n === 1 ? 'Every day' : `Every ${r.n} days`;
+      return zh ? (r.n === 1 ? '每天' : `每${r.n}天`) : es ? (r.n === 1 ? 'Cada día' : `Cada ${r.n} días`) : r.n === 1 ? 'Every day' : `Every ${r.n} days`;
     case 'weekday':
-      return zh ? '工作日' : 'Weekdays';
+      return zh ? '工作日' : es ? 'Días laborables' : 'Weekdays';
     case 'week':
-      return zh ? `${r.n === 1 ? '每' : two ? '每两周 · ' : `每${r.n}周 · `}周${WEEK_ZH[d.getDay()]}` : `${r.n === 1 ? 'Every' : `Every ${r.n} weeks ·`} ${WEEK_EN[d.getDay()]}`;
+      if (zh) return `${r.n === 1 ? '每' : two ? '每两周 · ' : `每${r.n}周 · `}周${WEEK_ZH[d.getDay()]}`;
+      if (es) return r.n === 1 ? `Cada ${WEEK_ES[d.getDay()]}` : `Cada ${r.n} semanas · ${WEEK_ES[d.getDay()]}`;
+      return `${r.n === 1 ? 'Every' : `Every ${r.n} weeks ·`} ${WEEK_EN[d.getDay()]}`;
     case 'month': {
       const day = r.d ?? d.getDate();
-      const what = day === 0 ? (zh ? '最后一天' : 'last day') : zh ? `${day}日` : `on the ${ord(day)}`;
-      return zh ? `${r.n === 1 ? '每月' : `每${r.n}个月`}${what}` : `${r.n === 1 ? 'Monthly' : `Every ${r.n} months`}, ${what}`;
+      if (zh) return `${r.n === 1 ? '每月' : `每${r.n}个月`}${day === 0 ? '最后一天' : `${day}日`}`;
+      if (es) return `${r.n === 1 ? 'Cada mes' : `Cada ${r.n} meses`}, ${day === 0 ? 'último día' : `día ${day}`}`;
+      return `${r.n === 1 ? 'Monthly' : `Every ${r.n} months`}, ${day === 0 ? 'last day' : `on the ${ord(day)}`}`;
     }
     case 'year':
-      return zh ? `每年${d.getMonth() + 1}月${d.getDate()}日` : `Yearly, ${MONTH_EN[d.getMonth()]} ${d.getDate()}`;
+      return zh ? `每年${d.getMonth() + 1}月${d.getDate()}日` : es ? `Cada año, ${d.getDate()} ${MONTH_ES[d.getMonth()]}` : `Yearly, ${MONTH_EN[d.getMonth()]} ${d.getDate()}`;
   }
 }
 
 /** The menu's names for the presets. */
-export function presetLabel(key: string, zh: boolean): string {
-  const names: Record<string, [string, string]> = {
-    none: ['不重复', 'Does not repeat'],
-    day: ['每天', 'Every day'],
-    weekday: ['工作日', 'Weekdays'],
-    week: ['每周', 'Every week'],
-    week2: ['每两周', 'Every 2 weeks'],
-    month: ['每月', 'Every month'],
-    year: ['每年', 'Every year'],
+export function presetLabel(key: string, lang: Lang): string {
+  const names: Record<string, [string, string, string]> = {
+    none: ['不重复', 'Does not repeat', 'No se repite'],
+    day: ['每天', 'Every day', 'Cada día'],
+    weekday: ['工作日', 'Weekdays', 'Días laborables'],
+    week: ['每周', 'Every week', 'Cada semana'],
+    week2: ['每两周', 'Every 2 weeks', 'Cada 2 semanas'],
+    month: ['每月', 'Every month', 'Cada mes'],
+    year: ['每年', 'Every year', 'Cada año'],
   };
-  return names[key][zh ? 0 : 1];
+  return names[key][lang === 'zh' ? 0 : lang === 'es' ? 2 : 1];
 }
 
 const CN: Record<string, number> = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
@@ -175,6 +184,45 @@ export function detectRepeat(text: string, now = new Date()): { repeat: Repeat; 
       return { repeat: { f: 'month', n: 1, d: day }, due: ymd(x) };
     }
   }
+  // Spanish: cada / todos los (lunes…); días laborables; el día 15 de cada mes; fin de cada mes; cada N días
+  const ES_DAYS_RE = ['domingo', 'lunes', 'martes', 'mi[eé]rcoles', 'jueves', 'viernes', 's[aá]bado'];
+  if ((m = t.match(new RegExp(`\\b(?:cada|todos\\s+los)\\s+(dos\\s+|2\\s+)?(${ES_DAYS_RE.join('|')})s?\\b`)))) {
+    const w = ES_DAYS_RE.findIndex((d) => new RegExp(`^${d}s?$`).test(m![2]));
+    return { repeat: { f: 'week', n: m[1] ? 2 : 1 }, due: ymd(coming(today, w)) };
+  }
+  if (/d[ií]as\s+(?:laborables|h[aá]biles)|de\s+lunes\s+a\s+viernes|entre\s+semana/.test(t)) {
+    let x = today;
+    while (x.getDay() === 0 || x.getDay() === 6) x = addDays(x, 1);
+    return { repeat: { f: 'weekday', n: 1 }, due: ymd(x) };
+  }
+  if ((m = t.match(/(?:el\s+)?d[ií]a\s+(\d{1,2})\s+de\s+cada\s+mes|cada\s+mes\s+el\s+(?:d[ií]a\s+)?(\d{1,2})|todos\s+los\s+(?:d[ií]as\s+)?(\d{1,2})(?:\s+de\s+cada\s+mes)?\b/))) {
+    const day = Number(m[1] ?? m[2] ?? m[3]);
+    if (day >= 1 && day <= 31) {
+      let x = monthDay(today.getFullYear(), today.getMonth(), day);
+      if (x < today) x = monthDay(today.getFullYear(), today.getMonth() + 1, day);
+      return { repeat: { f: 'month', n: 1, d: day }, due: ymd(x) };
+    }
+  }
+  if (/(?:a\s+)?(?:fin|final)\s+de\s+cada\s+mes|[uú]ltimo\s+d[ií]a\s+de\s+cada\s+mes/.test(t)) return { repeat: { f: 'month', n: 1, d: 0 }, due: ymd(monthDay(today.getFullYear(), today.getMonth(), 0)) };
+  if ((m = t.match(/cada\s+(\d{1,2}|dos|tres|cuatro|cinco|seis|siete|diez|quince)\s+d[ií]as/))) {
+    const words: Record<string, number> = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, diez: 10, quince: 15 };
+    const n = /^\d+$/.test(m[1]) ? Number(m[1]) : words[m[1]];
+    if (n === 15) return { repeat: { f: 'week', n: 2 }, due: said() };
+    if (n >= 2) return { repeat: { f: 'day', n }, due: said() };
+  }
+  if (/cada\s+d[ií]a|todos\s+los\s+d[ií]as|diari(?:o|a|amente)\b|todas\s+las\s+(?:ma[ñn]anas|tardes|noches)|cada\s+(?:ma[ñn]ana|noche)/.test(t)) return { repeat: { f: 'day', n: 1 }, due: said() };
+  if (/cada\s+(?:dos|2)\s+semanas|quincenal(?:mente)?/.test(t)) return { repeat: { f: 'week', n: 2 }, due: said() };
+  if (/cada\s+semana|todas\s+las\s+semanas|semanal(?:mente)?/.test(t)) return { repeat: { f: 'week', n: 1 }, due: said() };
+  if (/cada\s+(?:tres|3)\s+meses|trimestral(?:mente)?|cada\s+trimestre/.test(t)) {
+    const due = said();
+    return { repeat: { f: 'month', n: 3, d: fromYmd(due).getDate() }, due };
+  }
+  if (/cada\s+mes|todos\s+los\s+meses|mensual(?:mente)?/.test(t)) {
+    const due = said();
+    return { repeat: { f: 'month', n: 1, d: fromYmd(due).getDate() }, due };
+  }
+  if (/cada\s+a[ñn]o|todos\s+los\s+a[ñn]os|anual(?:mente)?/.test(t)) return { repeat: { f: 'year', n: 1 }, due: said() };
+
   // every N days
   if ((m = t.match(new RegExp(`每\\s*(?:隔\\s*)?${NUM}\\s*天`))) || (m = t.match(/\bevery\s+(\d{1,2})\s+days\b/))) {
     const n = num(m[1]);

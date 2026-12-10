@@ -19,6 +19,7 @@
     "pretest": "node scripts/patch-deps.mjs && node scripts/copy-vendor.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
     "@kenjiuno/msgreader": "1.29.0",
     "@mlightcad/libredwg-web": "0.8.3",
     "@ruffle-rs/ruffle": "0.7.1",
@@ -46,6 +47,7 @@
     "mpegts.js": "1.8.2",
     "music-metadata": "12.3.4",
     "occt-import-js": "0.0.23",
+    "opencc-js": "1.4.2",
     "pdf-lib": "1.17.1",
     "postal-mime": "4.2.1",
     "pptx-preview": "1.0.7",
