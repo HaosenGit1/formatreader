@@ -203,7 +203,7 @@ function finishRound(n: Note) {
 
 function row(n: Note): HTMLElement {
   const t = tone(n);
-  const li = h('li', { class: `nt-item t-${t}${n.done ? ' done' : ''}${n.pri === 2 && !n.done ? ' pri2' : ''}` });
+  const li = h('li', { class: `nt-item t-${t}${n.done ? ' done' : ''}${n.pri === 2 && !n.done ? ' pri2' : ''}`, 'data-id': n.id });
   const check = h('button', { class: 'nt-check', type: 'button', title: n.done ? s('markOpen') : s('markDone') });
   check.innerHTML = CHECK;
   check.onclick = () => {
@@ -311,8 +311,36 @@ interface Group {
   title: string;
   sub: string;
   items: Note[];
+  /** Later rounds of repeating notes that fall on this day (shown light, as a preview). */
+  ghosts?: Note[];
   always?: boolean;
   today?: boolean;
+}
+
+/** A later round of a repeating note: one light line; a click shows the note itself. */
+function ghostRow(n: Note): HTMLElement {
+  const li = h(
+    'li',
+    { class: 'nt-ghost', title: `${s('nextRound')} · ${repeatLabel(n.repeat!, n.due, zh)}` },
+    h('span', { class: 'nt-ghost-mark' }, '↻'),
+    h('span', { class: 'nt-ghost-text' }, n.text),
+    h('span', { class: 'nt-ghost-rep' }, repeatLabel(n.repeat!, n.due, zh)),
+  );
+  li.onclick = () => {
+    const real = document.querySelector<HTMLElement>(`.nt-item[data-id="${CSS.escape(n.id)}"]`);
+    if (!real) return;
+    real.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    real.classList.remove('nt-flash');
+    void real.offsetWidth;
+    real.classList.add('nt-flash');
+  };
+  return li;
+}
+/** Repeating notes' later rounds that fall on these days: day → notes. */
+function laterRounds(open: Note[], from: string, to: string) {
+  const out: Record<string, Note[]> = {};
+  for (const n of open) if (n.repeat && n.due) for (const d of occurrences(n.due, n.repeat, from, to)) if (d !== n.due) (out[d] ??= []).push(n);
+  return out;
 }
 function groupBox(g: Group) {
   const shut = folded.has(g.key);
@@ -330,7 +358,57 @@ function groupBox(g: Group) {
     localStorage.setItem('fr.notes.fold', JSON.stringify([...folded]));
     render();
   };
-  return h('section', { class: `nt-group${shut ? ' collapsed' : ''}` }, head, shut ? null : h('ul', { class: 'nt-list' }, ...(g.items.length ? g.items.map(row) : [h('li', { class: 'nt-empty' }, s('none'))])));
+  const ghosts = g.ghosts ?? [];
+  const body = shut ? null : h('ul', { class: 'nt-list' }, ...(g.items.length ? g.items.map(row) : ghosts.length ? [] : [h('li', { class: 'nt-empty' }, s('none'))]), ...ghosts.map(ghostRow));
+  return h('section', { class: `nt-group${shut ? ' collapsed' : ''}` }, head, body);
+}
+
+const STRIP_DAYS = 32; // yesterday + a month ahead
+
+/** One day of the strip: its notes, then light lines for repeating notes that come back that day. */
+function dayBox(g: Group) {
+  const ghosts = g.ghosts ?? [];
+  const head = h('div', { class: `nt-sec nt-dayhead${g.today ? ' today' : ''}` }, h('h2', {}, g.title), h('span', { class: 'nt-sub' }, g.sub), h('span', { class: 'nt-cnt' }, g.items.length ? String(g.items.length) : ''));
+  const body = h('ul', { class: 'nt-list' }, ...(g.items.length ? g.items.map(row) : ghosts.length ? [] : [h('li', { class: 'nt-empty' }, s('none'))]), ...ghosts.map(ghostRow));
+  return h('section', { class: `nt-group nt-daycol${g.today ? ' today' : ''}`, 'data-day': g.key }, head, body);
+}
+const narrow = () => (document.querySelector('.nt-main')?.clientWidth ?? 800) < 640;
+/** Shows a day of the strip (at the left on wide screens: yesterday stays in view for today). */
+function scrollToDay(d: string, smooth = true, start = false) {
+  const strip = document.querySelector<HTMLElement>('.nt-days');
+  const col = strip?.querySelector<HTMLElement>(`[data-day="${d}"]`);
+  if (!strip || !col) return false;
+  const target = narrow() || !start ? col : (col.previousElementSibling as HTMLElement | null) ?? col;
+  strip.scrollTo({ left: target.offsetLeft - strip.offsetLeft, behavior: smooth ? 'smooth' : 'auto' });
+  if (smooth) {
+    col.classList.remove('nt-flash-col');
+    void col.offsetWidth;
+    col.classList.add('nt-flash-col');
+  }
+  return true;
+}
+/** The strip with its ‹ Today › buttons (swipe, trackpad, or the buttons). */
+function stripBox(strip: HTMLElement) {
+  const step = (k: number) => {
+    const col = strip.querySelector<HTMLElement>('.nt-daycol:not(.today)');
+    strip.scrollBy({ left: k * ((col?.offsetWidth ?? 240) + 18), behavior: 'smooth' });
+  };
+  const prev = h('button', { type: 'button', class: 'nt-strip-btn', 'aria-label': s('earlierDays') }, '‹');
+  const next = h('button', { type: 'button', class: 'nt-strip-btn', 'aria-label': s('laterDays') }, '›');
+  const back = h('button', { type: 'button', class: 'nt-strip-btn nt-strip-today' }, s('today'));
+  prev.onclick = () => step(-1);
+  next.onclick = () => step(1);
+  back.onclick = () => scrollToDay(ymd(dayStart()), true, true);
+  const sync = () => {
+    const todayCol = strip.querySelector<HTMLElement>('.nt-daycol.today');
+    const home = todayCol ? (narrow() ? todayCol.offsetLeft : ((todayCol.previousElementSibling as HTMLElement | null)?.offsetLeft ?? 0)) - strip.offsetLeft : 0;
+    back.hidden = Math.abs(strip.scrollLeft - home) < 30;
+    prev.toggleAttribute('disabled', strip.scrollLeft < 5);
+    next.toggleAttribute('disabled', strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 5);
+  };
+  strip.addEventListener('scroll', sync, { passive: true });
+  requestAnimationFrame(sync);
+  return h('div', { class: 'nt-strip' }, h('div', { class: 'nt-strip-bar' }, back, prev, next), strip);
 }
 
 function render() {
@@ -345,31 +423,32 @@ function render() {
   const list = $('list');
   if (selectedDay) {
     const title = selectedDay === todayS ? s('today') : selectedDay === yestS ? s('yesterday') : monthDay(selectedDay);
-    list.replaceChildren(groupBox({ key: 'day', title, sub: nice(selectedDay), items: open, always: true }));
+    list.replaceChildren(groupBox({ key: 'day', title, sub: nice(selectedDay), items: open, ghosts: laterRounds(allOpen, selectedDay, selectedDay)[selectedDay] ?? [], always: true }));
   } else {
-    // Yesterday | today | tomorrow side by side (today wider); they move on at midnight (tick()).
-    const tomS = ymd(addDays(dayStart(), 1));
-    const groups: Group[] = [
-      { key: 'earlier', title: s('earlier'), sub: '', items: [] },
-      { key: 'yest', title: s('yesterday'), sub: nice(yestS), items: [], always: true },
-      { key: 'today', title: s('today'), sub: nice(todayS), items: [], always: true, today: true },
-      { key: 'tomorrow', title: s('tomorrow'), sub: nice(tomS), items: [], always: true },
-      { key: 'later', title: s('later'), sub: '', items: [] },
-    ];
+    // A strip of days to swipe through: yesterday, today, tomorrow … a month ahead.
+    // Today is wider; the strip moves on at midnight (tick()). Repeating notes also show,
+    // lightly, on the days they come back on.
+    const days = Array.from({ length: STRIP_DAYS }, (_, i) => ymd(addDays(dayStart(), i - 1)));
+    const lastS = days[days.length - 1];
+    const earlier: Group = { key: 'earlier', title: s('earlier'), sub: '', items: [] };
+    const later: Group = { key: 'later', title: s('later'), sub: '', items: [] };
+    const byDay: Record<string, Note[]> = {};
     for (const n of open) {
       const d = dayOf(n);
-      groups[d < yestS ? 0 : d === yestS ? 1 : d === todayS ? 2 : d === tomS ? 3 : 4].items.push(n);
+      if (d < yestS) earlier.items.push(n);
+      else if (d > lastS) later.items.push(n);
+      else (byDay[d] ??= []).push(n);
     }
-    const show = (g: Group) => (g.items.length || g.always ? groupBox(g) : null);
-    // Folded days sit as a row of headings; the open ones share the width (today gets more).
-    const three = groups.slice(1, 4);
-    const shut = three.filter((g) => folded.has(g.key));
-    const opened = three.filter((g) => !folded.has(g.key));
-    const trio = h('div', { class: 'nt-trio' }, ...opened.map(groupBox));
-    trio.style.setProperty('--cols', opened.map((g) => (g.today ? '1.4fr' : '1fr')).map((w) => `minmax(0, ${w})`).join(' ') || 'none');
-    list.replaceChildren(
-      ...[show(groups[0]), shut.length ? h('div', { class: 'nt-folded' }, ...shut.map(groupBox)) : null, opened.length ? trio : null, show(groups[4])].filter((x): x is HTMLElement => !!x),
-    );
+    const rounds = laterRounds(allOpen, yestS, lastS);
+    const tomS = ymd(addDays(dayStart(), 1));
+    const dayTitle = (d: string) => (d === yestS ? s('yesterday') : d === todayS ? s('today') : d === tomS ? s('tomorrow') : monthDay(d));
+    const daySub = (d: string) => (d === yestS || d === todayS || d === tomS ? nice(d) : weekday(d));
+    const strip = h('div', { class: 'nt-days' }, ...days.map((d) => dayBox({ key: d, title: dayTitle(d), sub: daySub(d), items: byDay[d] ?? [], ghosts: rounds[d] ?? [], today: d === todayS })));
+    const old = document.querySelector<HTMLElement>('.nt-days');
+    const keep = old ? old.scrollLeft : null;
+    list.replaceChildren(...[earlier.items.length ? groupBox(earlier) : null, stripBox(strip), later.items.length ? groupBox(later) : null].filter((x): x is HTMLElement => !!x));
+    if (keep !== null) strip.scrollLeft = keep;
+    else requestAnimationFrame(() => scrollToDay(todayS, false, true));
   }
   const filter = $('filter');
   filter.hidden = !selectedDay;
@@ -441,7 +520,7 @@ function renderCalendar() {
       small ? h('span', { class: `l${fest ? ' fest' : ''}` }, small) : null,
       worst ? h('span', { class: `mark t-${worst === 'none' ? 'soon' : worst}` }) : later[ds] ? h('span', { class: 'mark rep' }) : null,
     );
-    b.onclick = () => selectDay(ds === selectedDay ? null : ds);
+    b.onclick = () => (!selectedDay && ds >= ymd(addDays(dayStart(), -1)) && ds <= ymd(addDays(dayStart(), STRIP_DAYS - 2)) ? scrollToDay(ds) : selectDay(ds === selectedDay ? null : ds));
     cells.push(b);
   }
   $('calGrid').replaceChildren(...cells);
@@ -1479,5 +1558,10 @@ if (!locked) input.focus();
 fromQr();
 scheduleSync(0);
 setTimeout(monthEnd, 1500);
+try {
+  localStorage.setItem('fr.notes.seen', '1'); // the front page's "New" badge has done its job
+} catch {
+  /* private mode */
+}
 registerOffline();
 startAnalytics(`${s('title')} — FormatReader`);

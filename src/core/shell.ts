@@ -31,6 +31,14 @@ import { assertUniqueIds, pickViewer, withTrials } from './registry';
 import type { OpenContext, OpenedView, ViewerEntry, ViewerModule } from './viewer';
 import { addPrintWatermark, currentPrintOptions, removePrintWatermark, type PrintOptions } from './watermark';
 
+/** The notes page was opened on this device (then the "New" badge on its link goes away). */
+const notesSeen = () => {
+  try {
+    return localStorage.getItem('fr.notes.seen') === '1';
+  } catch {
+    return true;
+  }
+};
 const s = strings({
   // Brand slogan: the same words for every visitor.
   readAny: { en: 'Any Format.\nOne Reader.', zh: '任何格式\n一处打开' },
@@ -83,6 +91,7 @@ const s = strings({
   back: { en: 'Back', zh: '返回' },
   formats: { en: 'Formats', zh: '支持的格式' },
   notes: { en: 'Notes', zh: '记事本' },
+  newBadge: { en: 'New', zh: '新' },
   portable: { en: 'Portable · works without internet', zh: '便携版 · 无需联网' },
   portableLicence: {
     en: 'Free software under GPL-3.0 or later, with no warranty. Source and licence: ',
@@ -240,7 +249,7 @@ export function startApp(categoryViewers: ViewerEntry[]): void {
             h('span', { class: 'foot-link', title: s('portableNote') }, s('portable')),
             h('span', { class: 'foot-legal' }, s('portableLicence'), h('a', { href: 'https://github.com/HaosenGit1/formatreader' }, 'github.com/HaosenGit1/formatreader')),
           )
-        : h('footer', { class: 'landing-foot' }, h('a', { class: 'foot-link', href: 'formats.html' }, s('formats')), h('a', { class: 'foot-link', href: 'notes.html' }, s('notes')), feedbackLink(), coffeeLink(), offlineLine()),
+        : h('footer', { class: 'landing-foot' }, h('a', { class: 'foot-link', href: 'formats.html' }, s('formats')), h('a', { class: 'foot-link foot-notes', href: 'notes.html' }, s('notes'), notesSeen() ? null : h('span', { class: 'new-badge' }, s('newBadge'))), feedbackLink(), coffeeLink(), offlineLine()),
     );
 
   /** The only loading state: the name fills with colour like a progress bar. */

@@ -15,9 +15,13 @@ separate page: it never sees files opened in FormatReader.
   Ticking one keeps that round as a done note (`of` = the note's id, so summaries count it)
   and moves the note to its next date (missed rounds are skipped). The calendar marks later
   rounds with a gold ring.
-- The list is grouped Earlier / Yesterday | Today | Tomorrow / Later. The three days sit side by
-  side (today wider) and move on at midnight; on narrow screens they stack, today first. Every
-  group folds away.
+- Days are a strip to swipe through (touch, trackpad, or ‹ Today ›): yesterday, today (wider),
+  tomorrow … a month ahead, snapping one day at a time; one day per screen on phones (today
+  first). Earlier unfinished notes sit above it, notes beyond the month below. Clicking a day in
+  the calendar scrolls the strip to it. The strip moves on at midnight.
+- Repeating notes show, lightly, on every day of the strip they come back on: one small dashed
+  gold line (↻ text · how often); a click jumps to the note itself.
+- The front page's Notes link wears a small gold "New" until this device opens the page.
 - Importance, two levels: ★ 重要 and ★★ 很重要 — from the star buttons or the words (紧急, 马上 →
   很重要; 重要, 尽快 → 重要). More important notes come first within a day.
 - 完成情况: a remark under each note, in another typeface (Kaiti / italic).

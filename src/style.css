@@ -692,6 +692,35 @@ select {
 }
 
 /* Offline status on the front page, and its list */
+.foot-notes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* "New" on the Notes link: a small gold seal, the brand's colours, with a slow soft glow. */
+.new-badge {
+  padding: 1px 7px 1px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f3e4bd, #c9a96e 55%, #a8864b);
+  color: #14203a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35) inset, 0 1px 6px rgb(201 169 110 / 0.45);
+  animation: new-glow 2.8s ease-in-out infinite;
+}
+@keyframes new-glow {
+  50% {
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35) inset, 0 1px 12px rgb(201 169 110 / 0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-badge {
+    animation: none;
+  }
+}
 .landing-foot {
   position: fixed;
   bottom: 14px;
