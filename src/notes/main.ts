@@ -13,7 +13,7 @@ import { registerOffline } from '../offline/register';
 import { exportNotes, readNotesFile } from './backup';
 import { addDays, dayStart, daysFrom, detectDate, festival, fromYmd, lunar, pad, ymd } from './dates';
 import { s } from './strings';
-import { dayOf, loadLocal, merge, ORDER, saveLocal, sorted, tone, uid, visible, type Note } from './store';
+import { dayOf, detectPri, loadLocal, merge, ORDER, saveLocal, sorted, tone, uid, visible, type Note } from './store';
 import * as sync from './sync';
 import { STOP_ALONE, STOP_END } from './voice-words';
 import { detectRepeat, nextOpen, occurrences, PRESETS, presetLabel, repeatLabel, withDay, type Repeat } from './repeat';
@@ -99,7 +99,6 @@ const timeText = (ms: number) => {
   const d = new Date(ms);
   return daysFrom(ymd(d)) === 0 ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : monthDay(ymd(d));
 };
-const sizeText = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1048576).toFixed(1)} MB`);
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function picker(input: HTMLInputElement) {
   input.addEventListener('click', (e) => {
@@ -136,6 +135,11 @@ function repeatItems(current: Repeat | null | undefined, pick: (r: Repeat | null
   return PRESETS.map(({ key, r }) => [presetLabel(key, zh), () => pick(r), sameRepeat(current, r)]);
 }
 
+// Importance: ☆ none, ★ 重要, ★★ 很重要 — click to step through.
+type Pri = 0 | 1 | 2;
+const priLabel = (p: Pri) => (p === 2 ? `★★ ${s('veryImportant')}` : p === 1 ? `★ ${s('important')}` : '☆');
+const nextPri = (p: Pri): Pri => ((p + 1) % 3) as Pri;
+
 /** Ticking a repeating note: this round is kept as done (summaries count it), the note moves to its next date. */
 function finishRound(n: Note) {
   const now = Date.now();
@@ -157,7 +161,7 @@ function finishRound(n: Note) {
 
 function row(n: Note): HTMLElement {
   const t = tone(n);
-  const li = h('li', { class: `nt-item t-${t}${n.done ? ' done' : ''}` });
+  const li = h('li', { class: `nt-item t-${t}${n.done ? ' done' : ''}${n.pri === 2 && !n.done ? ' pri2' : ''}` });
   const check = h('button', { class: 'nt-check', type: 'button', title: n.done ? s('markOpen') : s('markDone') });
   check.innerHTML = CHECK;
   check.onclick = () => {
@@ -165,6 +169,9 @@ function row(n: Note): HTMLElement {
     setTimeout(() => (n.repeat && n.due && !n.done ? finishRound(n) : update(n.id, { done: !n.done, doneAt: n.done ? null : Date.now() })), 200);
   };
   const text = h('p', { class: 'nt-text', title: s('edit') }, n.text);
+  const pri: Pri = n.pri ?? 0;
+  const star = n.done && !pri ? null : h('button', { type: 'button', class: `nt-star p${pri}`, title: s('importance'), 'aria-label': s('importance') }, priLabel(pri));
+  if (star && !n.done) star.onclick = () => update(n.id, { pri: nextPri(pri) });
   // 完成情况: a line under the note, in another typeface.
   const remark = h('p', { class: 'nt-remark', title: s('remark') }, n.remark ?? '');
   remark.hidden = !n.remark;
@@ -192,8 +199,7 @@ function row(n: Note): HTMLElement {
     { class: 'nt-meta' },
     n.due ? badge : null,
     rep,
-    t === 'urgent' ? h('span', { class: 'nt-flag' }, s('urgent')) : null,
-    n.file ? h('span', { class: 'nt-file', title: n.file.type || '' }, sizeText(n.file.size)) : null,
+    star,
     h('span', {}, n.done && n.doneAt ? `✓ ${timeText(n.doneAt)}` : timeText(n.created)),
     !n.due && !n.done ? badge : null,
     addRemark,
@@ -299,18 +305,29 @@ function render() {
     const title = selectedDay === todayS ? s('today') : selectedDay === yestS ? s('yesterday') : monthDay(selectedDay);
     list.replaceChildren(groupBox({ key: 'day', title, sub: nice(selectedDay), items: open, always: true }));
   } else {
+    // Yesterday | today | tomorrow side by side (today wider); they move on at midnight (tick()).
+    const tomS = ymd(addDays(dayStart(), 1));
     const groups: Group[] = [
       { key: 'earlier', title: s('earlier'), sub: '', items: [] },
       { key: 'yest', title: s('yesterday'), sub: nice(yestS), items: [], always: true },
       { key: 'today', title: s('today'), sub: nice(todayS), items: [], always: true, today: true },
+      { key: 'tomorrow', title: s('tomorrow'), sub: nice(tomS), items: [], always: true },
       { key: 'later', title: s('later'), sub: '', items: [] },
     ];
     for (const n of open) {
       const d = dayOf(n);
-      groups[d < yestS ? 0 : d === yestS ? 1 : d === todayS ? 2 : 3].items.push(n);
+      groups[d < yestS ? 0 : d === yestS ? 1 : d === todayS ? 2 : d === tomS ? 3 : 4].items.push(n);
     }
     const show = (g: Group) => (g.items.length || g.always ? groupBox(g) : null);
-    list.replaceChildren(...[show(groups[0]), h('div', { class: 'nt-pair' }, show(groups[1]), show(groups[2])), show(groups[3])].filter((x): x is HTMLElement => !!x));
+    // Folded days sit as a row of headings; the open ones share the width (today gets more).
+    const three = groups.slice(1, 4);
+    const shut = three.filter((g) => folded.has(g.key));
+    const opened = three.filter((g) => !folded.has(g.key));
+    const trio = h('div', { class: 'nt-trio' }, ...opened.map(groupBox));
+    trio.style.setProperty('--cols', opened.map((g) => (g.today ? '1.4fr' : '1fr')).map((w) => `minmax(0, ${w})`).join(' ') || 'none');
+    list.replaceChildren(
+      ...[show(groups[0]), shut.length ? h('div', { class: 'nt-folded' }, ...shut.map(groupBox)) : null, opened.length ? trio : null, show(groups[4])].filter((x): x is HTMLElement => !!x),
+    );
   }
   const filter = $('filter');
   filter.hidden = !selectedDay;
@@ -468,6 +485,8 @@ let chosenDate: string | null = null; // '' = "no date", picked by hand
 let detected: string | null = null;
 let chosenRepeat: Repeat | null | undefined; // undefined: from the words; null: "does not repeat"
 let detectedRepeat: { repeat: Repeat; due: string } | null = null;
+let chosenPri: Pri | undefined; // undefined: from the words
+const composerPri = (): Pri => chosenPri ?? detectPri(input.value);
 const composerRepeat = () => (chosenRepeat === undefined ? (detectedRepeat?.repeat ?? null) : chosenRepeat);
 const composerDue = () => {
   if (chosenDate === '') return composerRepeat() ? ymd(dayStart()) : null;
@@ -499,7 +518,10 @@ function refreshComposer() {
     };
     label.append(x);
   }
-  chip.className = `nt-chip${due ? ` set t-${tone({ text: input.value, due, done: false })}` : ''}`;
+  chip.className = `nt-chip${due ? ` set t-${tone({ text: input.value, due, done: false, pri: composerPri() })}` : ''}`;
+  const pc = $('priChip');
+  pc.className = `nt-chip nt-prichip p${composerPri()}${composerPri() ? ' set' : ''}`;
+  pc.textContent = composerPri() ? priLabel(composerPri()) : `☆ ${s('important')}`;
   ($('add') as HTMLButtonElement).disabled = !input.value.trim();
   grow();
 }
@@ -508,11 +530,13 @@ function submit() {
   if (!input.value.trim()) return;
   const due = composerDue();
   const repeat = composerRepeat();
-  addNote(input.value, { due, dueAuto: !chosenDate && !!(detected || detectedRepeat), ...(repeat && due ? { repeat: withDay(repeat, due) } : {}) });
+  const pri = composerPri();
+  addNote(input.value, { due, dueAuto: !chosenDate && !!(detected || detectedRepeat), ...(repeat && due ? { repeat: withDay(repeat, due) } : {}), ...(pri ? { pri } : chosenPri === 0 ? { pri: 0 as const } : {}) });
   toast(due && due !== ymd(dayStart()) ? `${s('added')} → ${monthDay(due)} ${weekday(due)}` : s('added'));
   input.value = '';
   chosenDate = null;
   chosenRepeat = undefined;
+  chosenPri = undefined;
   refreshComposer();
   input.focus();
 }
@@ -645,7 +669,7 @@ function renderReport() {
   if (!r) return body.replaceChildren(h('p', { class: 'nt-none' }, s('pickDates')));
   const line = (n: Note, isDone: boolean) => {
     const [st, bad] = isDone ? [n.doneAt ? `✓ ${monthDay(ymd(new Date(n.doneAt)))}` : '✓', false] : openStatus(n);
-    return h('div', { class: `nt-rp-row${isDone ? ' done' : ''}` }, h('span', { class: 'mk' }, isDone ? '✓' : '○'), h('span', { class: 'd' }, `${monthDay(dayOf(n))} ${weekday(dayOf(n))}`), h('span', { class: 'tx' }, n.text, n.remark ? h('span', { class: 'nt-remark nt-rp-remark' }, n.remark) : null), h('span', { class: `st${bad ? ' bad' : ''}` }, st));
+    return h('div', { class: `nt-rp-row${isDone ? ' done' : ''}` }, h('span', { class: 'mk' }, isDone ? '✓' : '○'), h('span', { class: 'd' }, `${monthDay(dayOf(n))} ${weekday(dayOf(n))}`), h('span', { class: 'tx' }, n.pri ? h('span', { class: `nt-rp-star p${n.pri}` }, n.pri === 2 ? '★★ ' : '★ ') : null, n.text, n.remark ? h('span', { class: 'nt-remark nt-rp-remark' }, n.remark) : null), h('span', { class: `st${bad ? ' bad' : ''}` }, st));
   };
   const stat = (num: string | number, word: string, cls = '') => h('div', { class: `nt-stat ${cls}` }, h('b', {}, String(num)), h('span', {}, word));
   const bar = h('div', { class: 'nt-bar' }, h('i', { style: `width:${r.rate}%` }));
@@ -671,7 +695,7 @@ function reportText() {
   if (!r) return '';
   const line = (n: Note, isDone: boolean) => {
     const st = isDone ? '' : openStatus(n)[0];
-    return `${isDone ? '✓' : '○'} ${monthDay(dayOf(n))} ${weekday(dayOf(n))}  ${n.text}${st ? ` (${st})` : ''}${n.remark ? `\n      ${s('remark')}：${n.remark}` : ''}`;
+    return `${isDone ? '✓' : '○'} ${monthDay(dayOf(n))} ${weekday(dayOf(n))}  ${n.pri === 2 ? '★★ ' : n.pri === 1 ? '★ ' : ''}${n.text}${st ? ` (${st})` : ''}${n.remark ? `\n      ${s('remark')}：${n.remark}` : ''}`;
   };
   return [
     `${s('summary')} ${r.title}`,
@@ -1078,6 +1102,10 @@ function wire() {
     refreshComposer();
   });
   picker(chipDate);
+  $('priChip').onclick = () => {
+    chosenPri = nextPri(composerPri());
+    refreshComposer();
+  };
   $('repChip').onclick = (e) => {
     e.stopPropagation();
     popMenu($('repChip'), repeatItems(composerRepeat(), (r) => ((chosenRepeat = r), refreshComposer())));
@@ -1173,7 +1201,7 @@ function wire() {
     }
   };
 
-  // Files dropped on the page become "To do: <name>" (the file itself is not kept).
+  // A dropped file becomes one line, "处理：<file name>". Only the name is read: never the file, its size or type.
   let depth = 0;
   const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
   addEventListener('dragenter', (e) => {
@@ -1195,7 +1223,7 @@ function wire() {
     $('drop').classList.remove('on');
     const files = [...(e.dataTransfer?.files ?? [])];
     const now = Date.now();
-    files.forEach((f, i) => notes.push({ id: uid(), text: s('toHandle') + f.name, created: now + i, updated: now + i, due: null, done: false, file: { name: f.name, size: f.size, type: f.type } }));
+    files.forEach((f, i) => notes.push({ id: uid(), text: s('toHandle') + f.name, created: now + i, updated: now + i, due: null, done: false }));
     if (files.length) {
       save();
       render();

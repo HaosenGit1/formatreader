@@ -16,9 +16,10 @@ export interface Note {
   dueAuto?: boolean;
   done: boolean;
   doneAt?: number | null;
-  file?: { name: string; size: number; type: string };
   /** Repeats (needs a due date: the next time it is due). */
   repeat?: Repeat;
+  /** Importance: 1 = 重要, 2 = 很重要 (from the words, or set by hand). */
+  pri?: 0 | 1 | 2; // 0: cleared by hand (the words no longer decide)
   /** 完成情况: how it went (shown under the note in another typeface). */
   remark?: string;
   /** A finished round of a repeating note (its id). */
@@ -48,10 +49,11 @@ export function clean(list: unknown): Note[] {
       dueAuto: n.dueAuto === true || undefined,
       done: n.done === true,
       doneAt: typeof n.doneAt === 'number' ? n.doneAt : null,
-      file: n.file && typeof (n.file as { name?: unknown }).name === 'string' ? (n.file as Note['file']) : undefined,
       gone: n.gone === true || undefined,
       repeat: typeof n.due === 'string' ? cleanRepeat(n.repeat) : undefined,
       of: typeof n.of === 'string' ? n.of.slice(0, 64) : undefined,
+      // Notes from before importance existed: the words decide, as they used to (紧急 → 很重要).
+      pri: n.pri === 0 || n.pri === 1 || n.pri === 2 ? n.pri : detectPri(String(n.text)) || undefined,
       remark: typeof n.remark === 'string' && n.remark.trim() ? n.remark.slice(0, 4000) : undefined,
     });
   }
@@ -93,11 +95,16 @@ export const visible = (notes: Note[]) => notes.filter((n) => !n.gone);
 /** The day a note belongs to: its date, or the day it was written. */
 export const dayOf = (n: Note) => n.due ?? ymd(new Date(n.created));
 
-const URGENT = /紧急|加急|很急|特急|急件|重要|马上|立刻|立即|尽快|urgent|asap|important/i;
+/** Importance said or written: 2 = 很重要 (紧急, 马上…), 1 = 重要 (尽快…), 0 = none. */
+export function detectPri(text: string): 0 | 1 | 2 {
+  if (/很重要|非常重要|特别重要|十分重要|极其重要|最重要|紧急|加急|很急|特急|急件|马上|立刻|立即|urgent|asap|critical|very important|top priority/i.test(text)) return 2;
+  if (/重要|尽快|要紧|\bimportant\b|\bpriority\b|\bsoon as possible\b/i.test(text)) return 1;
+  return 0;
+}
 export type Tone = 'overdue' | 'today' | 'urgent' | 'soon' | 'later' | 'none' | 'done';
-export function tone(n: Pick<Note, 'text' | 'due' | 'done'>): Tone {
+export function tone(n: Pick<Note, 'text' | 'due' | 'done' | 'pri'>): Tone {
   if (n.done) return 'done';
-  const urgent = URGENT.test(n.text);
+  const urgent = n.pri === 2;
   if (n.due) {
     const d = daysFrom(n.due);
     if (d < 0) return 'overdue';
@@ -110,6 +117,7 @@ export function tone(n: Pick<Note, 'text' | 'due' | 'done'>): Tone {
 export const ORDER: Record<Tone, number> = { overdue: 0, today: 1, urgent: 2, soon: 3, later: 4, none: 5, done: 6 };
 export function sorted(list: Note[]) {
   return [...list].sort(
-    (a, b) => ORDER[tone(a)] - ORDER[tone(b)] || (a.due ? fromYmd(a.due).getTime() : Infinity) - (b.due ? fromYmd(b.due).getTime() : Infinity) || b.created - a.created,
+    // overdue / today first, then the more important, then by date
+    (a, b) => ORDER[tone(a)] - ORDER[tone(b)] || (b.pri ?? 0) - (a.pri ?? 0) || (a.due ? fromYmd(a.due).getTime() : Infinity) - (b.due ? fromYmd(b.due).getTime() : Infinity) || b.created - a.created,
   );
 }

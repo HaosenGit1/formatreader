@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { clean, merge, sameNotes, type Note } from '../../src/notes/store';
+import { clean, detectPri, merge, sameNotes, sorted, type Note } from '../../src/notes/store';
 
 const note = (id: string, updated: number, extra: Partial<Note> = {}): Note => ({ id, text: id, created: 1, updated, due: null, done: false, ...extra });
 
@@ -43,5 +43,26 @@ describe('reading notes from storage, files and the synced copy', () => {
     const [a, b] = clean([{ id: 'a', text: 'x', created: 1, remark: '已复位' }, { id: 'b', text: 'y', created: 1, remark: '   ' }]);
     expect(a.remark).toBe('已复位');
     expect(b.remark).toBeUndefined();
+  });
+});
+
+describe('importance (two levels)', () => {
+  test.each([
+    ['紧急：报价单发给客户', 2],
+    ['很重要的会议', 2],
+    ['马上回电话', 2],
+    ['call the client asap', 2],
+    ['重要：交保险', 1],
+    ['尽快整理材料', 1],
+    ['an important meeting', 1],
+    ['买牛奶', 0],
+  ])('%s → %s', (text, want) => expect(detectPri(text)).toBe(want));
+  test('old notes get it from their words; a cleared one stays cleared', () => {
+    const [a, b, c] = clean([{ id: 'a', text: '紧急 发货', created: 1 }, { id: 'b', text: '紧急 发货', created: 1, pri: 0 }, { id: 'c', text: 'x', created: 1, pri: 1 }]);
+    expect([a.pri, b.pri, c.pri]).toEqual([2, 0, 1]);
+  });
+  test('on the same day, the more important come first', () => {
+    const n = (id: string, pri?: 0 | 1 | 2): Note => ({ id, text: id, created: 1, updated: 1, due: null, done: false, pri });
+    expect(sorted([n('plain'), n('one', 1), n('two', 2)]).map((x) => x.id)).toEqual(['two', 'one', 'plain']);
   });
 });

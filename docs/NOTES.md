@@ -15,8 +15,13 @@ separate page: it never sees files opened in FormatReader.
   Ticking one keeps that round as a done note (`of` = the note's id, so summaries count it)
   and moves the note to its next date (missed rounds are skipped). The calendar marks later
   rounds with a gold ring.
-- The list is grouped Earlier / Yesterday / Today / Later; yesterday and today sit side by
-  side when there is room; every group folds away.
+- The list is grouped Earlier / Yesterday | Today | Tomorrow / Later. The three days sit side by
+  side (today wider) and move on at midnight; on narrow screens they stack, today first. Every
+  group folds away.
+- Importance, two levels: ★ 重要 and ★★ 很重要 — from the star buttons or the words (紧急, 马上 →
+  很重要; 重要, 尽快 → 重要). More important notes come first within a day.
+- 完成情况: a remark under each note, in another typeface (Kaiti / italic).
+- A file dropped on the page becomes one line, "处理：<file name>". Only the name is read.
 - Watch, calendar (Chinese lunar dates and festivals on Chinese browsers), and a summary
   for this or last week / month or any dates, to copy or print.
 - Works offline (the site's service worker stores the page once visited). Notes live in

@@ -18,6 +18,9 @@ export const s = strings({
   dayAfter: { en: 'In 2 days', zh: '后天' },
   overdue: { en: '{n}d overdue', zh: '过期 {n} 天' },
   urgent: { en: 'Urgent', zh: '紧急' },
+  important: { en: 'Important', zh: '重要' },
+  veryImportant: { en: 'Very important', zh: '很重要' },
+  importance: { en: 'Importance', zh: '重要程度' },
   done: { en: 'Done', zh: '已完成' },
   clear: { en: 'Clear', zh: '清除' },
   clearAsk: { en: 'Delete all {n} done notes?', zh: '删除全部 {n} 条已完成的？' },
@@ -43,7 +46,7 @@ export const s = strings({
   nextMonth: { en: 'Next month', zh: '下个月' },
   sayDone: { en: 'Say “I’m done” to add it', zh: '说「说完了」自动添加' },
   dropHere: { en: 'Drop to add', zh: '松开添加' },
-  toHandle: { en: 'To do: ', zh: '要处理：' },
+  toHandle: { en: 'Handle: ', zh: '处理：' },
   filesAdded: { en: '{n} added', zh: '已添加 {n} 个' },
   // voice problems
   noVoice: { en: 'This browser has no voice input', zh: '这个浏览器不支持语音输入' },
