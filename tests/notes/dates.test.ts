@@ -49,8 +49,8 @@ describe('dates in what people write or say', () => {
 
 describe('stop words end dictation', () => {
   const stops = (s: string) => STOP_ALONE.test(s) || STOP_END.test(s);
-  test.each(['我说完了', '明天交电费，说完了。', '关掉', '停止录音', '好了', "that's all", 'stop', '买牛奶 完毕', "I'm done"])('%s stops', (s) => expect(stops(s)).toBe(true));
-  test.each(['把灯关掉', '今天很好了', 'stop the car', '会议结束', 'done deal tomorrow'])('%s does not', (s) => expect(stops(s)).toBe(false));
+  test.each(['我说完了', '明天交电费，说完了。', '关掉', '停止录音', '好了', "that's all", 'stop', '买牛奶 完毕', "I'm done", '明天给妈妈打电话，好了', '交报告。就这样', 'call mum, ok'])('%s stops', (s) => expect(stops(s)).toBe(true));
+  test.each(['把灯关掉', '今天很好了', 'stop the car', '会议结束', 'done deal tomorrow', '病好了', '电脑修好了', '说好了明天见', 'book a table ok'])('%s does not', (s) => expect(stops(s)).toBe(false));
 });
 
 describe('lunar calendar', () => {

@@ -407,7 +407,7 @@ function submit() {
   if (!input.value.trim()) return;
   const due = chosenDate === '' ? null : (chosenDate ?? detected ?? selectedDay);
   addNote(input.value, { due, dueAuto: !chosenDate && !!detected });
-  if (due && due !== ymd(dayStart())) toast(`→ ${monthDay(due)} ${weekday(due)}`);
+  toast(due && due !== ymd(dayStart()) ? `${s('added')} → ${monthDay(due)} ${weekday(due)}` : s('added'));
   input.value = '';
   chosenDate = null;
   refreshComposer();
@@ -450,10 +450,12 @@ function startListening() {
   r.continuous = true;
   r.interimResults = true;
   base = input.value && !/\s$/.test(input.value) && voiceLang.startsWith('en') ? input.value + ' ' : input.value;
+  let spoke = false;
   r.onresult = (e) => {
     let said = '';
     for (let i = 0; i < e.results.length; i++) said += e.results[i][0].transcript;
     input.value = base + said;
+    if (said.trim()) spoke = true;
     refreshComposer();
     input.scrollTop = input.scrollHeight;
     const last = e.results[e.results.length - 1];
@@ -465,8 +467,7 @@ function startListening() {
         input.value = (alone ? full.slice(0, full.length - seg.length) : full.replace(STOP_END, '')).replace(/[\s，,、]+$/, '');
         refreshComposer();
         r.onresult = null;
-        stopListening();
-        toast(s('stopped'));
+        stopListening(); // the note is added when listening ends (below)
       }
     }
   };
@@ -474,9 +475,12 @@ function startListening() {
     const why = ({ 'not-allowed': s('micAllow'), 'service-not-allowed': s('micAllow'), network: s('voiceNet'), 'no-speech': s('noSpeech'), 'audio-capture': s('noMic'), 'language-not-supported': s('voiceLang') } as Record<string, string>)[e.error];
     if (why) hint(why, e.error !== 'no-speech');
   };
+  // Listening ended (said "说完了", tapped stop, or a long silence): what was said is added — no tap on Add.
   r.onend = () => {
+    if (recognizer !== r) return; // replaced (language switched)
     setMic(false);
     if (!$('hint').classList.contains('bad')) hint('');
+    if (spoke && !locked && input.value.trim()) submit();
   };
   try {
     r.start();
