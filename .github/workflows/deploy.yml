@@ -33,7 +33,7 @@ jobs:
       - run: npm run build
         env:
           VITE_GA_ID: ${{ vars.VITE_GA_ID }} # anonymous visit statistics (website only)
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
