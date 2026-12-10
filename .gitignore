@@ -8,3 +8,6 @@ coverage/
 public/vendor/
 dist-portable
 .gstack/
+
+# notes API bundle (scripts/build-notes-api.mjs)
+api/notes/dist/

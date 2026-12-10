@@ -1,0 +1,956 @@
+/**
+ * notes.html — FormatReader Notes: write or speak a note, the day it mentions is
+ * picked up, notes are grouped by day (earlier / yesterday / today / later) with a
+ * calendar and a watch, summaries for a week, a month or any dates, and optional
+ * sync with a passkey (end-to-end encrypted, see sync.ts). Works offline.
+ */
+import '../style.css';
+import './notes.css';
+import { startAnalytics } from '../core/analytics';
+import { h } from '../core/dom';
+import { lang } from '../core/i18n';
+import { registerOffline } from '../offline/register';
+import { exportNotes, readNotesFile } from './backup';
+import { addDays, dayStart, daysFrom, detectDate, festival, fromYmd, lunar, pad, ymd } from './dates';
+import { s } from './strings';
+import { dayOf, loadLocal, merge, ORDER, saveLocal, sorted, tone, uid, visible, type Note } from './store';
+import * as sync from './sync';
+import { STOP_ALONE, STOP_END } from './voice-words';
+
+const zh = lang() === 'zh';
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const fill = (text: string, n: number | string) => text.replace('{n}', String(n));
+const WEEK_ZH = '日一二三四五六';
+const WEEK_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthDay = (d: string) => {
+  const x = fromYmd(d);
+  return zh ? `${x.getMonth() + 1}月${x.getDate()}日` : `${MONTHS_EN[x.getMonth()]} ${x.getDate()}`;
+};
+const weekday = (d: string) => (zh ? `周${WEEK_ZH[fromYmd(d).getDay()]}` : WEEK_EN[fromYmd(d).getDay()]);
+const fullDate = (d: Date) => (zh ? `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 星期${WEEK_ZH[d.getDay()]}` : d.toLocaleDateString('en', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }));
+
+if (zh) document.documentElement.lang = 'zh-CN';
+document.title = `${s('title')} — FormatReader`;
+
+// ------------------------------------------------------------------ state
+
+let notes: Note[] = [];
+let locked = !!sync.account();
+let selectedDay: string | null = null;
+let view: Date | null = null;
+let calOpen = localStorage.getItem('fr.notes.cal') !== '0';
+let showDone = localStorage.getItem('fr.notes.showDone') !== '0';
+const folded = new Set<string>(JSON.parse(localStorage.getItem('fr.notes.fold') ?? '[]'));
+let status: sync.Status = 'off';
+let lastSync = 0;
+
+const live = () => visible(notes);
+function save(changed = true) {
+  if (locked) return;
+  saveLocal(notes);
+  if (changed) scheduleSync();
+}
+function addNote(text: string, extra: Partial<Note> = {}) {
+  text = text.trim();
+  if (!text) return;
+  const now = Date.now();
+  notes.push({ id: uid(), text, created: now, updated: now, due: null, done: false, ...extra });
+  save();
+  render();
+}
+function update(id: string, fields: Partial<Note>) {
+  const n = notes.find((x) => x.id === id);
+  if (!n) return;
+  Object.assign(n, fields, { updated: Date.now() });
+  save();
+  render();
+}
+function remove(id: string) {
+  update(id, { gone: true });
+}
+
+// ------------------------------------------------------------------ small UI helpers
+
+let toastTimer = 0;
+function toast(text: string, undo?: () => void) {
+  const t = $('toast');
+  t.replaceChildren(text);
+  if (undo) {
+    const b = h('button', { type: 'button', class: 'nt-undo' }, s('undo'));
+    b.onclick = () => (undo(), t.classList.remove('on'));
+    t.append(b);
+  }
+  t.classList.toggle('nt-tap', !!undo);
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => t.classList.remove('on'), 4000);
+}
+function dueText(due: string) {
+  const d = daysFrom(due);
+  if (d < 0) return fill(s('overdue'), -d);
+  if (d === 0) return s('today');
+  if (d === 1) return `${s('tomorrow')} · ${weekday(due)}`;
+  if (d === 2) return `${s('dayAfter')} · ${weekday(due)}`;
+  return `${monthDay(due)} ${weekday(due)}`;
+}
+const timeText = (ms: number) => {
+  const d = new Date(ms);
+  return daysFrom(ymd(d)) === 0 ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : monthDay(ymd(d));
+};
+const sizeText = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1048576).toFixed(1)} MB`);
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function picker(input: HTMLInputElement) {
+  input.addEventListener('click', (e) => {
+    try {
+      input.showPicker();
+      e.preventDefault();
+    } catch {
+      /* the native picker opens by itself */
+    }
+  });
+}
+
+// ------------------------------------------------------------------ one note
+
+function row(n: Note): HTMLElement {
+  const t = tone(n);
+  const li = h('li', { class: `nt-item t-${t}${n.done ? ' done' : ''}` });
+  const check = h('button', { class: 'nt-check', type: 'button', title: n.done ? s('markOpen') : s('markDone') });
+  check.innerHTML = CHECK;
+  check.onclick = () => {
+    li.classList.add('leaving');
+    setTimeout(() => update(n.id, { done: !n.done, doneAt: n.done ? null : Date.now() }), 200);
+  };
+  const text = h('p', { class: 'nt-text', title: s('edit') }, n.text);
+  text.onclick = () => edit(text, n);
+  const pick = h('input', { class: 'nt-datepick', type: 'date', 'aria-label': s('changeDate') }) as HTMLInputElement;
+  pick.value = n.due ?? '';
+  pick.onchange = () => update(n.id, { due: pick.value || null, dueAuto: false });
+  picker(pick);
+  const badge = h('span', { class: `nt-badge${n.due ? '' : ' empty'}`, title: s('changeDate') }, n.due ? dueText(n.due) : `+ ${s('date')}`, pick);
+  const meta = h(
+    'div',
+    { class: 'nt-meta' },
+    n.due ? badge : null,
+    t === 'urgent' ? h('span', { class: 'nt-flag' }, s('urgent')) : null,
+    n.file ? h('span', { class: 'nt-file', title: n.file.type || '' }, sizeText(n.file.size)) : null,
+    h('span', {}, n.done && n.doneAt ? `✓ ${timeText(n.doneAt)}` : timeText(n.created)),
+    !n.due && !n.done ? badge : null,
+  );
+  const del = h('button', { class: 'nt-del', type: 'button', title: s('delete'), 'aria-label': s('delete') }, '×');
+  del.onclick = () => {
+    remove(n.id);
+    toast(s('deleted'), () => update(n.id, { gone: false }));
+  };
+  li.append(check, h('div', { class: 'nt-body' }, text, meta), del);
+  return li;
+}
+
+function edit(p: HTMLElement, n: Note) {
+  if (p.isContentEditable) return;
+  p.contentEditable = 'true';
+  p.focus();
+  getSelection()?.selectAllChildren(p);
+  getSelection()?.collapseToEnd();
+  const finish = (keep: boolean) => {
+    p.contentEditable = 'false';
+    const value = p.innerText.trim();
+    if (keep && value && value !== n.text) {
+      const d = detectDate(value);
+      update(n.id, d && d !== n.due && (n.dueAuto || !n.due) ? { text: value, due: d, dueAuto: true } : { text: value });
+    } else render();
+  };
+  p.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      finish(true);
+    }
+    if (e.key === 'Escape') finish(false);
+  };
+  p.onblur = () => finish(true);
+}
+
+// ------------------------------------------------------------------ the list, by day
+
+interface Group {
+  key: string;
+  title: string;
+  sub: string;
+  items: Note[];
+  always?: boolean;
+  today?: boolean;
+}
+function groupBox(g: Group) {
+  const shut = folded.has(g.key);
+  const head = h(
+    'button',
+    { type: 'button', class: `nt-sec${g.today ? ' today' : ''}`, 'aria-expanded': String(!shut) },
+    h('span', { class: 'nt-chev' }, '›'),
+    h('h2', {}, g.title),
+    h('span', { class: 'nt-sub' }, g.sub),
+    h('span', { class: 'nt-cnt' }, g.items.length ? String(g.items.length) : ''),
+  );
+  head.onclick = () => {
+    if (shut) folded.delete(g.key);
+    else folded.add(g.key);
+    localStorage.setItem('fr.notes.fold', JSON.stringify([...folded]));
+    render();
+  };
+  return h('section', { class: `nt-group${shut ? ' collapsed' : ''}` }, head, shut ? null : h('ul', { class: 'nt-list' }, ...(g.items.length ? g.items.map(row) : [h('li', { class: 'nt-empty' }, s('none'))])));
+}
+
+function render() {
+  const all = live();
+  const inDay = (n: Note) => !selectedDay || dayOf(n) === selectedDay;
+  const allOpen = all.filter((n) => !n.done);
+  const open = sorted(allOpen.filter(inDay));
+  const done = all.filter((n) => n.done && inDay(n)).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
+  const todayS = ymd(dayStart());
+  const yestS = ymd(addDays(dayStart(), -1));
+  const nice = (d: string) => `${monthDay(d)} · ${weekday(d)}`;
+  const list = $('list');
+  if (selectedDay) {
+    const title = selectedDay === todayS ? s('today') : selectedDay === yestS ? s('yesterday') : monthDay(selectedDay);
+    list.replaceChildren(groupBox({ key: 'day', title, sub: nice(selectedDay), items: open, always: true }));
+  } else {
+    const groups: Group[] = [
+      { key: 'earlier', title: s('earlier'), sub: '', items: [] },
+      { key: 'yest', title: s('yesterday'), sub: nice(yestS), items: [], always: true },
+      { key: 'today', title: s('today'), sub: nice(todayS), items: [], always: true, today: true },
+      { key: 'later', title: s('later'), sub: '', items: [] },
+    ];
+    for (const n of open) {
+      const d = dayOf(n);
+      groups[d < yestS ? 0 : d === yestS ? 1 : d === todayS ? 2 : 3].items.push(n);
+    }
+    const show = (g: Group) => (g.items.length || g.always ? groupBox(g) : null);
+    list.replaceChildren(...[show(groups[0]), h('div', { class: 'nt-pair' }, show(groups[1]), show(groups[2])), show(groups[3])].filter((x): x is HTMLElement => !!x));
+  }
+  const filter = $('filter');
+  filter.hidden = !selectedDay;
+  if (selectedDay) {
+    const b = h('button', { type: 'button' }, s('showAll'));
+    b.onclick = () => selectDay(null);
+    filter.replaceChildren(b);
+  }
+  const box = $('doneBox');
+  if (done.length) {
+    const toggle = h('button', { type: 'button' }, `${showDone ? '▾' : '▸'} ${s('done')} ${done.length}`);
+    toggle.onclick = () => {
+      showDone = !showDone;
+      localStorage.setItem('fr.notes.showDone', showDone ? '1' : '0');
+      render();
+    };
+    const clear = h('button', { type: 'button', class: 'nt-clear' }, s('clear'));
+    clear.onclick = () => {
+      if (!confirm(fill(s('clearAsk'), done.length))) return;
+      const now = Date.now();
+      for (const n of done) Object.assign(n, { gone: true, updated: now });
+      save();
+      render();
+    };
+    box.replaceChildren(h('div', { class: 'nt-done-head' }, toggle, clear), showDone ? h('ul', { class: 'nt-list' }, ...done.map(row)) : '');
+  } else box.replaceChildren();
+  const overdue = allOpen.filter((n) => tone(n) === 'overdue').length;
+  $('summary').replaceChildren(`${s('toDo')} ${allOpen.length}`, overdue ? ' · ' : '', overdue ? h('b', {}, `${s('overdueShort')} ${overdue}`) : '');
+  renderCalendar();
+  renderAccount();
+}
+
+// ------------------------------------------------------------------ calendar and watch
+
+function renderCalendar() {
+  $('panel').hidden = !calOpen;
+  document.body.classList.toggle('nt-nocal', !calOpen);
+  $('calToggle').textContent = calOpen ? s('hide') : s('calendar');
+  if (!calOpen) return;
+  const today = dayStart();
+  const todayS = ymd(today);
+  const first = view ?? new Date(today.getFullYear(), today.getMonth(), 1);
+  $('calTitle').textContent = zh ? `${first.getFullYear()}年${first.getMonth() + 1}月` : first.toLocaleDateString('en', { month: 'long', year: 'numeric' });
+  ($('calToday') as HTMLButtonElement).disabled = !view;
+  const byDay: Record<string, Note[]> = {};
+  for (const n of live()) if (!n.done) (byDay[dayOf(n)] ??= []).push(n);
+  const lead = (first.getDay() + 6) % 7; // weeks start on Monday
+  const inMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const start = addDays(first, -lead);
+  const heads = zh ? [...'一二三四五六日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const cells: HTMLElement[] = heads.map((w) => h('div', { class: 'nt-wd' }, w));
+  for (let i = 0; i < Math.ceil((lead + inMonth) / 7) * 7; i++) {
+    const d = addDays(start, i);
+    const ds = ymd(d);
+    const lu = zh ? lunar(d) : null;
+    const fest = zh ? festival(d, lu) : null;
+    const small = fest ?? (lu ? (lu.day === 1 ? lu.month : lu.dayName) : '');
+    const due = byDay[ds] ?? [];
+    const worst = due.map(tone).sort((a, b) => ORDER[a] - ORDER[b])[0];
+    const cls = ['nt-day', d.getMonth() !== first.getMonth() && 'other', ds === todayS && 'today', (d.getDay() === 0 || d.getDay() === 6) && 'weekend', ds === selectedDay && 'sel', zh && 'lunar'].filter(Boolean).join(' ');
+    const b = h(
+      'button',
+      { type: 'button', class: cls, title: [`${monthDay(ds)} ${weekday(ds)}`, lu && `农历${lu.month}${lu.dayName}`, fest, due.length && `${s('toDo')} ${due.length}`].filter(Boolean).join(' · ') },
+      h('span', { class: 'n' }, String(d.getDate())),
+      small ? h('span', { class: `l${fest ? ' fest' : ''}` }, small) : null,
+      worst ? h('span', { class: `mark t-${worst === 'none' ? 'soon' : worst}` }) : null,
+    );
+    b.onclick = () => selectDay(ds === selectedDay ? null : ds);
+    cells.push(b);
+  }
+  $('calGrid').replaceChildren(...cells);
+}
+function selectDay(d: string | null) {
+  selectedDay = d;
+  if (d) {
+    const x = fromYmd(d);
+    view = new Date(x.getFullYear(), x.getMonth(), 1);
+  }
+  const t = dayStart();
+  if (view && view.getFullYear() === t.getFullYear() && view.getMonth() === t.getMonth()) view = null;
+  render();
+  refreshComposer();
+}
+const moveMonth = (k: number) => {
+  const t = dayStart();
+  const f = view ?? new Date(t.getFullYear(), t.getMonth(), 1);
+  view = new Date(f.getFullYear(), f.getMonth() + k, 1);
+  renderCalendar();
+};
+
+function buildDial() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (tag: string, attrs: Record<string, string | number>) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, String(attrs[k]));
+    return e;
+  };
+  const marks = $('dialMarks');
+  marks.append(svg('circle', { class: 'rail', r: 86.5 }));
+  for (let i = 0; i < 60; i++) {
+    const five = i % 5 === 0;
+    marks.append(svg('line', { class: `tk${five ? ' five' : ''}`, x1: 0, y1: five ? -82 : -84, x2: 0, y2: -86.5, transform: `rotate(${i * 6})` }));
+  }
+  for (let hr = 0; hr < 12; hr++) {
+    if (hr === 3) continue; // the date window
+    const g = svg('g', { transform: `rotate(${hr * 30})` });
+    const bar = (x: number, w: number) => svg('rect', { class: 'idx', x: x - w / 2, y: -78, width: w, height: hr % 3 === 0 ? 20 : 15, rx: 0.8 });
+    if (hr === 0) g.append(bar(-3.6, 4.4), bar(3.6, 4.4));
+    else g.append(bar(0, hr % 3 === 0 ? 5 : 3.8));
+    marks.append(g);
+  }
+  const brand = svg('text', { class: 'f', y: -32 });
+  brand.textContent = 'F';
+  const win = svg('rect', { class: 'win', x: 50, y: -8, width: 18, height: 16, rx: 2 });
+  const date = svg('text', { class: 'wt', id: 'dialDate', x: 59, y: 0.5 });
+  marks.append(brand, win, date);
+}
+function sweep() {
+  const now = new Date();
+  const sec = now.getSeconds() + now.getMilliseconds() / 1000;
+  const min = now.getMinutes() + sec / 60;
+  const hr = (now.getHours() % 12) + min / 60;
+  $('handH').setAttribute('transform', `rotate(${hr * 30})`);
+  $('handM').setAttribute('transform', `rotate(${min * 6})`);
+  $('handS').setAttribute('transform', `rotate(${sec * 6})`);
+  requestAnimationFrame(sweep);
+}
+let shownDay = ymd(new Date());
+function tick() {
+  const now = new Date();
+  $('dial').setAttribute('aria-label', `${pad(now.getHours())}:${pad(now.getMinutes())}`);
+  $('dialDate').textContent = String(now.getDate());
+  $('clockDate').textContent = fullDate(now);
+  if (zh) {
+    const lu = lunar(now);
+    const fest = festival(dayStart(now), lu);
+    $('clockLunar').replaceChildren(lu ? `农历${lu.month}${lu.dayName}` : '', fest ? h('span', { class: 'fest' }, `${lu ? ' · ' : ''}${fest}`) : '');
+  }
+  if (ymd(now) !== shownDay) {
+    shownDay = ymd(now);
+    render();
+    refreshComposer();
+  }
+  setTimeout(tick, 1000 - now.getMilliseconds());
+}
+
+// ------------------------------------------------------------------ writing a note
+
+const input = $('input') as HTMLTextAreaElement;
+let chosenDate: string | null = null; // '' = "no date", picked by hand
+let detected: string | null = null;
+function grow() {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 220) + 'px';
+}
+function refreshComposer() {
+  detected = detectDate(input.value);
+  const due = chosenDate === '' ? null : (chosenDate ?? detected ?? selectedDay);
+  const chip = $('chip');
+  chip.classList.toggle('set', !!due);
+  ($('chipDate') as HTMLInputElement).value = due ?? '';
+  const label = $('chipText');
+  label.replaceChildren(due ? dueText(due) : s('date'));
+  if (due) {
+    const x = h('button', { class: 'x', type: 'button', title: s('noDate'), 'aria-label': s('noDate') }, '×');
+    x.onclick = (e) => {
+      e.stopPropagation();
+      chosenDate = '';
+      refreshComposer();
+    };
+    label.append(x);
+  }
+  chip.className = `nt-chip${due ? ` set t-${tone({ text: input.value, due, done: false })}` : ''}`;
+  ($('add') as HTMLButtonElement).disabled = !input.value.trim();
+  grow();
+}
+function submit() {
+  if (listening) stopListening();
+  if (!input.value.trim()) return;
+  const due = chosenDate === '' ? null : (chosenDate ?? detected ?? selectedDay);
+  addNote(input.value, { due, dueAuto: !chosenDate && !!detected });
+  if (due && due !== ymd(dayStart())) toast(`→ ${monthDay(due)} ${weekday(due)}`);
+  input.value = '';
+  chosenDate = null;
+  refreshComposer();
+  input.focus();
+}
+
+// ------------------------------------------------------------------ voice
+
+type Recog = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+};
+const Recognition = (window as unknown as { SpeechRecognition?: new () => Recog; webkitSpeechRecognition?: new () => Recog }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Recog }).webkitSpeechRecognition;
+let recognizer: Recog | null = null;
+let listening = false;
+let voiceLang = localStorage.getItem('fr.notes.lang') || (zh ? 'zh-CN' : 'en-US');
+let base = '';
+const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+function hint(text: string, bad = false) {
+  const el = $('hint');
+  el.textContent = text;
+  el.classList.toggle('bad', bad);
+}
+function setMic(on: boolean) {
+  listening = on;
+  $('mic').classList.toggle('on', on);
+  $('mic').innerHTML = on ? s('listening') : MIC + s('speak');
+}
+function startListening() {
+  if (!Recognition) return hint(s('noVoice'), true);
+  const r = new Recognition();
+  recognizer = r;
+  r.lang = voiceLang;
+  r.continuous = true;
+  r.interimResults = true;
+  base = input.value && !/\s$/.test(input.value) && voiceLang.startsWith('en') ? input.value + ' ' : input.value;
+  r.onresult = (e) => {
+    let said = '';
+    for (let i = 0; i < e.results.length; i++) said += e.results[i][0].transcript;
+    input.value = base + said;
+    refreshComposer();
+    input.scrollTop = input.scrollHeight;
+    const last = e.results[e.results.length - 1];
+    if (last?.isFinal) {
+      const seg = last[0].transcript;
+      const alone = STOP_ALONE.test(seg);
+      if (alone || STOP_END.test(seg)) {
+        const full = base + said;
+        input.value = (alone ? full.slice(0, full.length - seg.length) : full.replace(STOP_END, '')).replace(/[\s，,、]+$/, '');
+        refreshComposer();
+        r.onresult = null;
+        stopListening();
+        toast(s('stopped'));
+      }
+    }
+  };
+  r.onerror = (e) => {
+    const why = ({ 'not-allowed': s('micAllow'), 'service-not-allowed': s('micAllow'), network: s('voiceNet'), 'no-speech': s('noSpeech'), 'audio-capture': s('noMic'), 'language-not-supported': s('voiceLang') } as Record<string, string>)[e.error];
+    if (why) hint(why, e.error !== 'no-speech');
+  };
+  r.onend = () => {
+    setMic(false);
+    if (!$('hint').classList.contains('bad')) hint('');
+  };
+  try {
+    r.start();
+    setMic(true);
+    hint(s('sayDone'));
+  } catch {
+    hint(s('voiceRetry'), true);
+  }
+  input.focus();
+}
+function stopListening() {
+  try {
+    recognizer?.stop();
+  } catch {
+    /* already stopped */
+  }
+  setMic(false);
+}
+
+// ------------------------------------------------------------------ summary (week, month, any dates)
+
+let rpKind = 'week';
+function presetRange(kind: string): [Date, Date] | null {
+  const t = dayStart();
+  const y = t.getFullYear();
+  const m = t.getMonth();
+  const mon = addDays(t, -((t.getDay() + 6) % 7));
+  if (kind === 'week') return [mon, addDays(mon, 6)];
+  if (kind === 'lastWeek') return [addDays(mon, -7), addDays(mon, -1)];
+  if (kind === 'month') return [new Date(y, m, 1), new Date(y, m + 1, 0)];
+  if (kind === 'lastMonth') return [new Date(y, m - 1, 1), new Date(y, m, 0)];
+  return null;
+}
+function reportData() {
+  let from = ($('rpFrom') as HTMLInputElement).value;
+  let to = ($('rpTo') as HTMLInputElement).value;
+  if (!from || !to) return null;
+  if (from > to) [from, to] = [to, from];
+  const inRange = live().filter((n) => {
+    const d = dayOf(n);
+    return d >= from && d <= to;
+  });
+  const byDay = (a: Note, b: Note) => dayOf(a).localeCompare(dayOf(b)) || a.created - b.created;
+  const done = inRange.filter((n) => n.done).sort(byDay);
+  const open = inRange.filter((n) => !n.done).sort(byDay);
+  const rate = inRange.length ? Math.round((done.length / inRange.length) * 100) : 0;
+  const label = rpKind === 'custom' ? '' : `${s(rpKind as 'week')}：`.replace('：', zh ? '：' : ': ');
+  return { done, open, total: inRange.length, rate, title: `${label}${monthDay(from)} – ${monthDay(to)}` };
+}
+const openStatus = (n: Note): [string, boolean] => {
+  if (!n.due) return ['', false];
+  const d = daysFrom(n.due);
+  return d < 0 ? [fill(s('overdue'), -d), true] : d === 0 ? [s('today'), false] : [monthDay(n.due), false];
+};
+function renderReport() {
+  for (const b of $('rpSeg').children) b.classList.toggle('on', (b as HTMLElement).dataset.r === rpKind);
+  const r = reportData();
+  const body = $('rpBody');
+  if (!r) return body.replaceChildren(h('p', { class: 'nt-none' }, s('pickDates')));
+  const line = (n: Note, isDone: boolean) => {
+    const [st, bad] = isDone ? [n.doneAt ? `✓ ${monthDay(ymd(new Date(n.doneAt)))}` : '✓', false] : openStatus(n);
+    return h('div', { class: `nt-rp-row${isDone ? ' done' : ''}` }, h('span', { class: 'mk' }, isDone ? '✓' : '○'), h('span', { class: 'd' }, `${monthDay(dayOf(n))} ${weekday(dayOf(n))}`), h('span', { class: 'tx' }, n.text), h('span', { class: `st${bad ? ' bad' : ''}` }, st));
+  };
+  const stat = (num: string | number, word: string, cls = '') => h('div', { class: `nt-stat ${cls}` }, h('b', {}, String(num)), h('span', {}, word));
+  const bar = h('div', { class: 'nt-bar' }, h('i', { style: `width:${r.rate}%` }));
+  body.replaceChildren(
+    h('p', { class: 'nt-rp-title' }, r.title),
+    h('div', { class: 'nt-stats' }, stat(r.total, s('total')), stat(r.done.length, s('done'), 'good'), stat(r.open.length, s('open'), r.open.length ? 'bad' : ''), stat(`${r.rate}%`, s('rate'))),
+    bar,
+    h('section', {}, h('h3', {}, s('done'), h('small', {}, String(r.done.length))), ...(r.done.length ? r.done.map((n) => line(n, true)) : [h('p', { class: 'nt-none' }, s('none'))])),
+    h('section', {}, h('h3', {}, s('open'), h('small', {}, String(r.open.length))), ...(r.open.length ? r.open.map((n) => line(n, false)) : [h('p', { class: 'nt-none' }, s('none'))])),
+  );
+}
+function setRange(kind: string) {
+  rpKind = kind;
+  const range = presetRange(kind);
+  if (range) {
+    ($('rpFrom') as HTMLInputElement).value = ymd(range[0]);
+    ($('rpTo') as HTMLInputElement).value = ymd(range[1]);
+  }
+  renderReport();
+}
+function reportText() {
+  const r = reportData();
+  if (!r) return '';
+  const line = (n: Note, isDone: boolean) => {
+    const st = isDone ? '' : openStatus(n)[0];
+    return `${isDone ? '✓' : '○'} ${monthDay(dayOf(n))} ${weekday(dayOf(n))}  ${n.text}${st ? ` (${st})` : ''}`;
+  };
+  return [
+    `${s('summary')} ${r.title}`,
+    `${s('total')} ${r.total} · ${s('done')} ${r.done.length} · ${s('open')} ${r.open.length} · ${r.rate}%`,
+    '',
+    `[${s('done')} ${r.done.length}]`,
+    ...(r.done.length ? r.done.map((n) => line(n, true)) : [s('none')]),
+    '',
+    `[${s('open')} ${r.open.length}]`,
+    ...(r.open.length ? r.open.map((n) => line(n, false)) : [s('none')]),
+  ].join('\n');
+}
+
+// ------------------------------------------------------------------ passkey lock and sync
+
+let syncTimer = 0;
+let syncing: Promise<void> | null = null;
+function scheduleSync(ms = 1200) {
+  if (!sync.account() || locked) return;
+  clearTimeout(syncTimer);
+  syncTimer = window.setTimeout(() => void syncNow(), ms);
+}
+async function syncNow() {
+  if (!sync.account() || locked || syncing) return;
+  if (!(await sync.hasKey())) return setStatus('needs-code');
+  if (!sync.signedIn()) return setStatus('locked');
+  setStatus('syncing');
+  syncing = (async () => {
+    try {
+      const before = JSON.stringify(notes);
+      const merged = await sync.syncNotes(notes);
+      // Keep edits made while the sync was running.
+      notes = JSON.stringify(notes) === before ? merged : merge(notes, merged);
+      saveLocal(notes);
+      lastSync = Date.now();
+      setStatus('synced');
+      render();
+    } catch (e) {
+      const code = e instanceof sync.SyncError ? e.code : '';
+      setStatus(code === 'offline' ? 'offline' : code === 'locked' ? 'locked' : code === 'no-key' ? 'needs-code' : 'error');
+    }
+  })();
+  await syncing;
+  syncing = null;
+}
+function setStatus(next: sync.Status) {
+  status = next;
+  renderAccount();
+}
+function errorText(e: unknown) {
+  const code = e instanceof sync.SyncError ? e.code : '';
+  return (
+    {
+      cancelled: s('cancelled'),
+      'no-passkey': s('noPasskey'),
+      offline: s('offline'),
+      'too-many': s('tooMany'),
+      'unknown-passkey': s('unknownPasskey'),
+      'no-link': s('codeWrong'),
+    } as Record<string, string>
+  )[code] ?? s('syncFailed');
+}
+
+const SYNC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9M4 5v4h4M4 13a8 8 0 0 0 14.3 4.9M20 19v-4h-4"/></svg>';
+function renderAccount() {
+  const a = sync.account();
+  const btn = $('syncBtn');
+  btn.className = `btn nt-sync s-${a ? status : 'off'}`;
+  const word = !a ? s('sync') : { off: s('sync'), locked: s('unlock'), syncing: s('syncing'), synced: s('synced'), offline: s('offline'), error: s('syncFailed'), 'needs-code': s('enterCode') }[status];
+  btn.innerHTML = `${SYNC_ICON}<span></span><i class="dot"></i>`;
+  btn.querySelector('span')!.textContent = word;
+  if (lastSync && status === 'synced') btn.title = new Date(lastSync).toLocaleTimeString();
+}
+function menuItems(): HTMLElement[] {
+  const a = sync.account();
+  const item = (text: string, fn: () => void, cls = '') => {
+    const b = h('button', { type: 'button', role: 'menuitem', class: cls }, text);
+    b.onclick = () => {
+      $('syncMenu').hidden = true;
+      fn();
+    };
+    return b;
+  };
+  const note = h('div', { class: 'nt-menu-note' }, s('syncNote'));
+  const backup = [item(s('export'), () => exportNotes(notes)), item(s('import'), () => $('importFile').click())];
+  if (!a) return [note, item(s('turnOn'), () => void turnOn()), item(s('signIn'), () => void signIn()), h('hr'), ...backup];
+  return [
+    note,
+    status === 'needs-code' ? item(s('enterCode'), () => askCode()) : item(s('addDevice'), () => void showCode()),
+    item(s('lock'), () => lockNow()),
+    h('hr'),
+    ...backup,
+    h('hr'),
+    item(s('signOut'), () => void signOut()),
+    item(s('deleteAccount'), () => void deleteAccount(), 'warn'),
+  ];
+}
+async function turnOn() {
+  try {
+    await sync.createAccount();
+    setStatus('syncing');
+    await syncNow();
+  } catch (e) {
+    toast(errorText(e));
+  }
+}
+async function signIn() {
+  try {
+    const r = await sync.signIn();
+    if (!r.hasKey) {
+      setStatus('needs-code');
+      askCode();
+      return;
+    }
+    await syncNow();
+  } catch (e) {
+    toast(errorText(e));
+  }
+}
+async function showCode() {
+  try {
+    if (!sync.signedIn()) await sync.unlock();
+    const code = await sync.addDevice();
+    $('codeTitle').textContent = s('addDevice');
+    $('codeBody').replaceChildren(h('p', { class: 'nt-code' }, code), h('p', { class: 'nt-code-hint' }, s('codeHint')));
+    ($('codeDlg') as HTMLDialogElement).showModal();
+  } catch (e) {
+    toast(errorText(e));
+  }
+}
+function askCode() {
+  $('codeTitle').textContent = s('enterCode');
+  const field = h('input', { class: 'nt-code-input', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'characters', placeholder: 'XXXX-XXXX-XXXX-XXXX' }) as HTMLInputElement;
+  const go = h('button', { class: 'btn btn-primary', type: 'button' }, s('enterCode'));
+  const msg = h('p', { class: 'nt-code-hint' }, s('needCode'));
+  go.onclick = async () => {
+    try {
+      if (!sync.signedIn()) await sync.unlock();
+      await sync.enterCode(field.value);
+      ($('codeDlg') as HTMLDialogElement).close();
+      await syncNow();
+    } catch (e) {
+      msg.textContent = errorText(e);
+      msg.classList.add('bad');
+    }
+  };
+  field.onkeydown = (e) => e.key === 'Enter' && go.click();
+  $('codeBody').replaceChildren(field, go, msg);
+  ($('codeDlg') as HTMLDialogElement).showModal();
+  field.focus();
+}
+async function signOut() {
+  await sync.signOut();
+  setStatus('off');
+  render();
+}
+async function deleteAccount() {
+  if (!confirm(s('deleteAsk'))) return;
+  try {
+    if (!sync.signedIn()) await sync.unlock();
+    await sync.deleteAccount();
+    setStatus('off');
+    render();
+  } catch (e) {
+    toast(errorText(e));
+  }
+}
+
+function showLock() {
+  locked = true;
+  notes = [];
+  document.body.classList.add('nt-locked');
+  $('lock').hidden = false;
+  $('lockTitle').textContent = s('title');
+  $('lockBtn').textContent = s('unlock');
+  $('lockFoot').textContent = s('syncNote');
+  $('lockMsg').textContent = '';
+  render();
+}
+function lockNow() {
+  if (listening) stopListening();
+  showLock();
+}
+async function tryUnlock() {
+  $('lockMsg').textContent = '';
+  try {
+    await sync.unlock();
+    locked = false;
+    notes = loadLocal();
+    document.body.classList.remove('nt-locked');
+    $('lock').hidden = true;
+    render();
+    refreshComposer();
+    input.focus();
+    await syncNow();
+  } catch (e) {
+    $('lockMsg').textContent = errorText(e);
+  }
+}
+
+// ------------------------------------------------------------------ wiring
+
+function wire() {
+  input.placeholder = s('placeholder');
+  $('add').textContent = s('add');
+  $('reportBtn').textContent = s('summary');
+  $('calToday').textContent = s('today');
+  $('calPrev').title = s('prevMonth');
+  $('calNext').title = s('nextMonth');
+  $('dropText').textContent = s('dropHere');
+  $('rpTitle').textContent = s('summary');
+  $('rpTo-label').textContent = s('to');
+  $('rpCopy').textContent = s('copy');
+  $('rpPrint').textContent = s('print');
+  $('rpClose').title = $('codeClose').title = s('close');
+  setMic(false);
+  if (!zh) $('clockLunar').hidden = true;
+
+  input.addEventListener('input', refreshComposer);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      submit();
+    }
+  });
+  $('add').onclick = submit;
+  const chipDate = $('chipDate') as HTMLInputElement;
+  chipDate.addEventListener('change', () => {
+    chosenDate = chipDate.value || '';
+    refreshComposer();
+  });
+  picker(chipDate);
+
+  $('mic').onclick = () => (listening ? stopListening() : startListening());
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.nt-lang button')) {
+    b.classList.toggle('on', b.dataset.lang === voiceLang);
+    b.onclick = () => {
+      voiceLang = b.dataset.lang!;
+      localStorage.setItem('fr.notes.lang', voiceLang);
+      for (const x of document.querySelectorAll('.nt-lang button')) x.classList.toggle('on', x === b);
+      if (listening) {
+        stopListening();
+        startListening();
+      }
+    };
+  }
+
+  $('calPrev').onclick = () => moveMonth(-1);
+  $('calNext').onclick = () => moveMonth(1);
+  $('calToday').onclick = () => ((view = null), renderCalendar());
+  $('calToggle').onclick = () => {
+    calOpen = !calOpen;
+    localStorage.setItem('fr.notes.cal', calOpen ? '1' : '0');
+    renderCalendar();
+  };
+
+  // Summary
+  const seg = $('rpSeg');
+  for (const k of ['week', 'lastWeek', 'month', 'lastMonth', 'custom']) {
+    const b = h('button', { type: 'button', 'data-r': k }, s(k as 'week'));
+    b.onclick = () => (k === 'custom' ? ((rpKind = 'custom'), renderReport(), $('rpFrom').focus()) : setRange(k));
+    seg.append(b);
+  }
+  for (const id of ['rpFrom', 'rpTo'])
+    $(id).addEventListener('change', () => {
+      rpKind = 'custom';
+      renderReport();
+    });
+  const report = $('report') as HTMLDialogElement;
+  $('reportBtn').onclick = () => {
+    setRange(rpKind === 'custom' && ($('rpFrom') as HTMLInputElement).value ? 'custom' : rpKind);
+    report.showModal();
+    $('rpBody').focus();
+  };
+  $('rpClose').onclick = () => report.close();
+  report.addEventListener('click', (e) => e.target === report && report.close());
+  $('rpCopy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(reportText());
+      toast(s('copied'));
+    } catch {
+      /* clipboard refused */
+    }
+  };
+  $('rpPrint').onclick = () => {
+    $('printArea').replaceChildren(h('h2', {}, `${s('summary')} — FormatReader`), ...[...$('rpBody').childNodes].map((x) => x.cloneNode(true)));
+    report.close();
+    setTimeout(() => print(), 50);
+  };
+  addEventListener('afterprint', () => $('printArea').replaceChildren());
+
+  // Account menu
+  const menu = $('syncMenu');
+  $('syncBtn').onclick = (e) => {
+    e.stopPropagation();
+    if (locked) return;
+    if (sync.account() && status === 'locked') return void sync.unlock().then(() => syncNow(), (err) => toast(errorText(err)));
+    menu.replaceChildren(...menuItems());
+    menu.hidden = !menu.hidden;
+  };
+  document.addEventListener('click', (e) => !(e.target as Element).closest('.nt-acct') && (menu.hidden = true));
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && (menu.hidden = true));
+  $('codeClose').onclick = () => ($('codeDlg') as HTMLDialogElement).close();
+  $('lockBtn').onclick = () => void tryUnlock();
+
+  // Import a notes file
+  const file = $('importFile') as HTMLInputElement;
+  file.onchange = async () => {
+    const f = file.files?.[0];
+    file.value = '';
+    if (!f) return;
+    try {
+      const incoming = await readNotesFile(f);
+      const have = new Set(notes.map((n) => n.id));
+      const added = incoming.filter((n) => !have.has(n.id));
+      notes = merge(notes, incoming);
+      save();
+      render();
+      toast(fill(s('imported'), added.length));
+    } catch {
+      toast(s('notBackup'));
+    }
+  };
+
+  // Files dropped on the page become "To do: <name>" (the file itself is not kept).
+  let depth = 0;
+  const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+  addEventListener('dragenter', (e) => {
+    if (!hasFiles(e) || locked) return;
+    e.preventDefault();
+    depth++;
+    $('drop').classList.add('on');
+  });
+  addEventListener('dragover', (e) => hasFiles(e) && e.preventDefault());
+  addEventListener('dragleave', (e) => {
+    if (!hasFiles(e)) return;
+    depth = Math.max(0, depth - 1);
+    if (!depth) $('drop').classList.remove('on');
+  });
+  addEventListener('drop', (e) => {
+    if (!hasFiles(e) || locked) return;
+    e.preventDefault();
+    depth = 0;
+    $('drop').classList.remove('on');
+    const files = [...(e.dataTransfer?.files ?? [])];
+    const now = Date.now();
+    files.forEach((f, i) => notes.push({ id: uid(), text: s('toHandle') + f.name, created: now + i, updated: now + i, due: null, done: false, file: { name: f.name, size: f.size, type: f.type } }));
+    if (files.length) {
+      save();
+      render();
+      toast(fill(s('filesAdded'), files.length));
+    }
+  });
+
+  // Another tab changed the notes; coming back to the page; going online.
+  addEventListener('storage', (e) => {
+    if (e.key === 'fr.notes' && !locked) {
+      notes = loadLocal();
+      render();
+    }
+  });
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return void (hiddenAt = Date.now());
+    // Away 10 minutes or more: lock again (signed-in devices only).
+    if (!locked && sync.account() && hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000) return lockNow();
+    scheduleSync(300);
+  });
+  addEventListener('online', () => scheduleSync(300));
+  setInterval(() => !document.hidden && scheduleSync(0), 60_000);
+}
+
+// ------------------------------------------------------------------ start
+
+wire();
+buildDial();
+if (locked) showLock();
+else {
+  notes = loadLocal();
+  // Notes from the old single-file 语音记事本 (same browser, same site) are not reachable here;
+  // they come in through Import.
+  render();
+}
+refreshComposer();
+tick();
+sweep();
+if (!locked) input.focus();
+registerOffline();
+startAnalytics(`${s('title')} — FormatReader`);

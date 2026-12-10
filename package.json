@@ -11,6 +11,9 @@
     "test": "vitest run",
     "samples": "node scripts/make-samples.mjs",
     "deploy": "bash scripts/deploy.sh",
+    "notes-api": "node scripts/notes-api-dev.mjs",
+    "build:notes-api": "node scripts/build-notes-api.mjs",
+    "deploy:notes-api": "bash scripts/setup-notes-api.sh",
     "predev": "node scripts/patch-deps.mjs && node scripts/copy-vendor.mjs",
     "prebuild": "node scripts/patch-deps.mjs && node scripts/copy-vendor.mjs",
     "pretest": "node scripts/patch-deps.mjs && node scripts/copy-vendor.mjs"
@@ -54,6 +57,7 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@simplewebauthn/server": "14.2.0",
     "@types/node": "24.19.2",
     "@types/sql.js": "1.4.11",
     "@types/three": "0.187.0",

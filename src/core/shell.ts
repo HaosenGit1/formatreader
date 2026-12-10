@@ -82,6 +82,7 @@ const s = strings({
   },
   back: { en: 'Back', zh: '返回' },
   formats: { en: 'Formats', zh: '支持的格式' },
+  notes: { en: 'Notes', zh: '记事本' },
   portable: { en: 'Portable · works without internet', zh: '便携版 · 无需联网' },
   portableLicence: {
     en: 'Free software under GPL-3.0 or later, with no warranty. Source and licence: ',
@@ -239,7 +240,7 @@ export function startApp(categoryViewers: ViewerEntry[]): void {
             h('span', { class: 'foot-link', title: s('portableNote') }, s('portable')),
             h('span', { class: 'foot-legal' }, s('portableLicence'), h('a', { href: 'https://github.com/HaosenGit1/formatreader' }, 'github.com/HaosenGit1/formatreader')),
           )
-        : h('footer', { class: 'landing-foot' }, h('a', { class: 'foot-link', href: 'formats.html' }, s('formats')), feedbackLink(), coffeeLink(), offlineLine()),
+        : h('footer', { class: 'landing-foot' }, h('a', { class: 'foot-link', href: 'formats.html' }, s('formats')), h('a', { class: 'foot-link', href: 'notes.html' }, s('notes')), feedbackLink(), coffeeLink(), offlineLine()),
     );
 
   /** The only loading state: the name fills with colour like a progress bar. */

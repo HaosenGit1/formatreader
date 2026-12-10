@@ -301,7 +301,7 @@ writeFileSync(join(dist, 'open', 'index.html'), page({ path: '/open/', title: `H
 
 // ---------------------------------------------------------------- sitemap, robots, llms.txt
 const today = new Date().toISOString().slice(0, 10);
-const urls = ['/', '/formats.html', '/convert/', ...converts.map((e) => `/convert/${e}-to-pdf`), '/open/', ...exts.map(openPath)];
+const urls = ['/', '/formats.html', '/notes.html', '/convert/', ...converts.map((e) => `/convert/${e}-to-pdf`), '/open/', ...exts.map(openPath)];
 writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(

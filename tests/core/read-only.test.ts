@@ -44,6 +44,12 @@ const EXCEPTIONS: Record<string, string[]> = {
   // Printing a whole ebook reads each chapter back from the book engine's in-memory blob:
   // addresses. Only blob: is ever read (checked below); nothing goes to the network.
   'src/categories/words/books/book-print.ts': ['fetch (only local blob/URL reads are allowed; add an explicit exception if ever needed)'],
+  // Notes (notes.html, a separate page — never the file viewer): sync sends the notes, encrypted in
+  // the browser first, only to formatreader.com/api/notes and only after the visitor turns sync on
+  // with a passkey. No file opened in FormatReader is ever read here (tests/notes/sync-scope.test.ts).
+  'src/notes/sync.ts': ['fetch (only local blob/URL reads are allowed; add an explicit exception if ever needed)'],
+  // Notes "Export": offers the visitor's own notes as a NEW file download.
+  'src/notes/backup.ts': ['download links'],
   'src/categories/archives/archive/extract-all.ts': ['File System Access pickers (write access to disk)', 'file handles that can write', 'download links'],
 };
 

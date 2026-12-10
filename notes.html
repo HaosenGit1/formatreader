@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Only this app's own scripts. connect-src 'self': the notes sync API on this site, nothing else. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'self'" />
+    <title>Notes — FormatReader</title>
+    <meta name="description" content="Notes with voice input, dates understood from what you say, a calendar and weekly or monthly summaries. Works offline; optional sync with a passkey, end-to-end encrypted." />
+    <meta name="theme-color" content="#f6f6f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="canonical" href="https://formatreader.com/notes.html" />
+  </head>
+  <body class="notes-page">
+    <header class="site-header">
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">F</span><span class="brand-name">FormatReader</span></a>
+      <nav class="nt-head">
+        <span class="nt-sum" id="summary"></span>
+        <button class="nt-link" id="calToggle" type="button"></button>
+        <button class="btn" id="reportBtn" type="button"></button>
+        <span class="nt-acct"><button class="btn nt-sync" id="syncBtn" type="button" aria-haspopup="menu"></button><div class="nt-menu" id="syncMenu" role="menu" hidden></div></span>
+      </nav>
+    </header>
+
+    <div class="nt-wrap">
+      <div class="nt-cols">
+        <aside class="nt-side">
+          <section class="nt-card nt-panel" id="panel">
+            <div class="nt-clock">
+              <svg class="nt-dial" id="dial" viewBox="-100 -100 200 200" role="img">
+                <defs>
+                  <linearGradient id="ntBezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1e3bf" /><stop offset=".4" stop-color="#c9a96e" /><stop offset=".65" stop-color="#9c7d45" /><stop offset="1" stop-color="#e6cd98" /></linearGradient>
+                  <linearGradient id="ntGold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a6a32" /><stop offset=".45" stop-color="#f1dfb0" /><stop offset="1" stop-color="#9c7a3e" /></linearGradient>
+                  <radialGradient id="ntFace" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#1e2e4c" /><stop offset="1" stop-color="#070d1a" /></radialGradient>
+                  <radialGradient id="ntCap" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fbf0d2" /><stop offset="1" stop-color="#9c7a3e" /></radialGradient>
+                </defs>
+                <circle r="99.5" fill="#6e5528" />
+                <circle r="98.5" fill="url(#ntBezel)" />
+                <circle r="91.5" fill="url(#ntFace)" />
+                <g id="dialMarks"></g>
+                <g id="handH"><path class="h" d="M0 -50 L4.2 -8 L0 14 L-4.2 -8 Z" /></g>
+                <g id="handM"><path class="h" d="M0 -78 L3.2 -8 L0 16 L-3.2 -8 Z" /></g>
+                <g id="handS"><line class="s" x1="0" y1="24" x2="0" y2="-84" /><circle class="sw" cy="18" r="4" /></g>
+                <circle r="4.2" fill="url(#ntCap)" stroke="#6e5528" stroke-width=".5" />
+              </svg>
+              <div class="nt-date" id="clockDate"></div>
+              <div class="nt-lunar" id="clockLunar"></div>
+            </div>
+            <div class="nt-cal">
+              <div class="nt-cal-head">
+                <span class="nt-cal-title" id="calTitle"></span>
+                <button type="button" id="calPrev">‹</button>
+                <button type="button" id="calToday"></button>
+                <button type="button" id="calNext">›</button>
+              </div>
+              <div class="nt-cal-grid" id="calGrid"></div>
+            </div>
+          </section>
+        </aside>
+
+        <main class="nt-main">
+          <section class="nt-card nt-composer">
+            <textarea id="input" rows="1"></textarea>
+            <div class="nt-tools">
+              <button class="btn nt-mic" id="mic" type="button"></button>
+              <span class="nt-lang" role="group"><button type="button" data-lang="zh-CN">中文</button><button type="button" data-lang="en-US">EN</button></span>
+              <span class="nt-chip" id="chip"><span id="chipText"></span><input class="nt-datepick" id="chipDate" type="date" /></span>
+              <span class="nt-grow"></span>
+              <button class="btn btn-primary" id="add" type="button" disabled></button>
+            </div>
+            <p class="nt-hint" id="hint"></p>
+          </section>
+          <div class="nt-filter" id="filter" hidden></div>
+          <div class="nt-groups" id="list"></div>
+          <div id="doneBox"></div>
+        </main>
+      </div>
+    </div>
+
+    <div class="nt-lock" id="lock" hidden>
+      <div class="nt-lock-card">
+        <span class="brand-mark nt-lock-mark" aria-hidden="true">F</span>
+        <h2 id="lockTitle"></h2>
+        <button class="btn btn-primary nt-lock-btn" id="lockBtn" type="button"></button>
+        <p class="nt-lock-msg" id="lockMsg"></p>
+        <p class="nt-lock-foot" id="lockFoot"></p>
+      </div>
+    </div>
+
+    <dialog class="nt-dialog" id="report">
+      <div class="nt-rp-head"><h2 id="rpTitle"></h2><button class="nt-x" id="rpClose" type="button">×</button></div>
+      <div class="nt-rp-range">
+        <div class="nt-seg" id="rpSeg"></div>
+        <label class="nt-rp-dates"><input type="date" id="rpFrom" /> <span id="rpTo-label"></span> <input type="date" id="rpTo" /></label>
+      </div>
+      <div class="nt-rp-body" id="rpBody" tabindex="-1"></div>
+      <div class="nt-rp-foot"><button class="btn" id="rpCopy" type="button"></button><button class="btn btn-primary" id="rpPrint" type="button"></button></div>
+    </dialog>
+
+    <dialog class="nt-dialog nt-small" id="codeDlg">
+      <div class="nt-rp-head"><h2 id="codeTitle"></h2><button class="nt-x" id="codeClose" type="button">×</button></div>
+      <div class="nt-code-body" id="codeBody"></div>
+    </dialog>
+
+    <div class="nt-drop" id="drop"><div id="dropText"></div></div>
+    <div class="nt-toast" id="toast" role="status"></div>
+    <div id="printArea"></div>
+    <input id="importFile" type="file" accept=".json,application/json" hidden />
+    <script type="module" src="/src/notes/main.ts"></script>
+  </body>
+</html>

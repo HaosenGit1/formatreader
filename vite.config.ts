@@ -227,7 +227,7 @@ export default defineConfig(({ mode }) =>
           target: ['es2020', 'chrome87', 'safari14', 'firefox90'],
           sourcemap: false,
           rollupOptions: {
-            input: { main: resolve('index.html'), formats: resolve('formats.html') },
+            input: { main: resolve('index.html'), formats: resolve('formats.html'), notes: resolve('notes.html') },
             output: {
               // Small helpers shared by the app and every viewer live in their own file. Otherwise they sit
               // in the app's entry file, and any change to the front page would rename every viewer file
@@ -241,6 +241,9 @@ export default defineConfig(({ mode }) =>
             },
           },
         },
+        // The notes sync API (api/notes) runs locally on :8791 during development: npm run notes-api.
+        server: { proxy: { '/api/notes': 'http://127.0.0.1:8791' } },
+        preview: { proxy: { '/api/notes': 'http://127.0.0.1:8791' } },
         test: {
           environment: 'node',
           include: ['tests/**/*.test.ts'],
