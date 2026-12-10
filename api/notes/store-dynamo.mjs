@@ -22,7 +22,7 @@ export function dynamoStore(table, now = () => Date.now()) {
   const sec = () => Math.floor(now() / 1000);
   const failed = (e) => e instanceof ConditionalCheckFailedException || e?.name === 'ConditionalCheckFailedException';
   const get = async (pk, sk) => (await db.send(new GetCommand({ TableName: table, Key: { pk, sk }, ConsistentRead: true }))).Item ?? null;
-  const userItems = async (uid, prefix) => {
+  const userItems = async (uid, prefix, withExpired = false) => {
     const out = [];
     let start;
     do {
@@ -38,7 +38,7 @@ export function dynamoStore(table, now = () => Date.now()) {
       out.push(...(r.Items ?? []));
       start = r.LastEvaluatedKey;
     } while (start);
-    return out.filter((it) => !it.ttl || it.ttl > sec());
+    return withExpired ? out : out.filter((it) => !it.ttl || it.ttl > sec());
   };
 
   return {
@@ -182,7 +182,7 @@ export function dynamoStore(table, now = () => Date.now()) {
     async deleteUser(uid) {
       const pass = await get(`USER#${uid}`, 'PASS');
       if (pass?.name) await this.releaseName(pass.name, uid);
-      for (const it of await userItems(uid, '')) {
+      for (const it of await userItems(uid, '', true)) { // expired items too: nothing of the account stays
         if (it.sk.startsWith('CRED#')) await db.send(new DeleteCommand({ TableName: table, Key: { pk: it.sk, sk: 'CRED' } }));
         await db.send(new DeleteCommand({ TableName: table, Key: { pk: `USER#${uid}`, sk: it.sk } }));
       }
