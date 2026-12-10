@@ -130,5 +130,7 @@ export const s = strings({
   noPasskey: { en: 'Face ID / passkeys are not available in this browser', zh: '这个浏览器不支持刷脸（通行密钥）' },
   cancelled: { en: 'Cancelled', zh: '已取消' },
   tooMany: { en: 'Too many tries — try later', zh: '尝试太多，请稍后再试' },
+  accountGone: { en: 'This sync account no longer exists', zh: '同步账号已不存在' },
+  accountGoneText: { en: 'Your notes on this device are all here. Turn sync on again to keep them in sync.', zh: '这台设备上的记事都在。重新开启同步即可继续同步。' },
   unknownPasskey: { en: 'This passkey has no account', zh: '这个通行密钥没有账号' },
 });

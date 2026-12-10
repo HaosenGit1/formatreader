@@ -765,6 +765,18 @@ function errorText(e: unknown) {
   )[code] ?? s('syncFailed');
 }
 
+/** The server no longer knows this device's account: sign out here (the notes stay) and offer to start again. */
+function accountGone(e: unknown): boolean {
+  if (!(e instanceof sync.SyncError && e.code === 'unknown-passkey')) return false;
+  void sync.signOut().then(() => {
+    setStatus('off');
+    render();
+    dialog(s('accountGone'), line(s('accountGoneText'), 'nt-code-lead'), button(s('newSync'), () => birthdaysForm('new'), true));
+  });
+  return true;
+}
+const fail = (e: unknown) => accountGone(e) || toast(errorText(e));
+
 const FACE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10v1M15 10v1M12 10v3.5h-1M9.5 16a3.5 3.5 0 0 0 5 0"/></svg>';
 const SYNC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9M4 5v4h4M4 13a8 8 0 0 0 14.3 4.9M20 19v-4h-4"/></svg>';
 function renderAccount() {
@@ -860,6 +872,7 @@ function form(title: string, lead: string | null, fields: Array<{ input: HTMLInp
       try {
         await act();
       } catch (e) {
+        if (accountGone(e)) return;
         msg.textContent = errorText(e);
         msg.classList.add('bad');
       }
@@ -890,7 +903,7 @@ async function faceSync() {
       button(s('orScan'), () => void askQr()),
     );
   } catch (e) {
-    toast(errorText(e));
+    fail(e);
   }
 }
 /** New sync (Face ID if this device has it) or changing the birthdays: a name + two birthdays. */
@@ -949,7 +962,7 @@ async function offerQr() {
     const url = await sync.offerLink();
     dialog(s('addDevice'), await qrSvg(url), line(s('scanToJoin')));
   } catch (e) {
-    toast(errorText(e));
+    fail(e);
   }
 }
 /** This device shows a code; a synced phone scans it and allows it. */
@@ -975,7 +988,7 @@ async function askQr() {
     }
     if (dlg().open) msg.textContent = s('linkExpired');
   } catch (e) {
-    toast(errorText(e));
+    fail(e);
   }
 }
 async function join(link: sync.Link) {
@@ -984,7 +997,7 @@ async function join(link: sync.Link) {
     closeDialog();
     await syncNow();
   } catch (e) {
-    toast(errorText(e));
+    fail(e);
   }
 }
 /** Opened from a scanned QR code (#join=… or #approve=…). */
@@ -1007,7 +1020,7 @@ function fromQr() {
             await sync.approveLink(got.link);
             dialog(s('approveTitle'), line(s('approved'), 'nt-code-lead'));
           } catch (e) {
-            toast(errorText(e));
+            fail(e);
           }
         }),
       true,
@@ -1028,7 +1041,7 @@ async function deleteAccount() {
     setStatus('off');
     render();
   } catch (e) {
-    toast(errorText(e));
+    fail(e);
   }
 }
 
@@ -1065,6 +1078,14 @@ async function tryUnlock() {
     input.focus();
     await syncNow();
   } catch (e) {
+    if (accountGone(e)) {
+      localStorage.removeItem('fr.notes.locked');
+      locked = false;
+      notes = loadLocal();
+      document.body.classList.remove('nt-locked');
+      $('lock').hidden = true;
+      return;
+    }
     $('lockMsg').textContent = errorText(e);
   }
 }
