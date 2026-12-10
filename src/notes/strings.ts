@@ -115,7 +115,7 @@ export const s = strings({
   import: { en: 'Import', zh: '导入' },
   imported: { en: '{n} imported', zh: '已导入 {n} 条' },
   notBackup: { en: 'Not a notes file', zh: '不是记事文件' },
-  signOut: { en: 'Sign out', zh: '退出' },
+  signOut: { en: 'Stop syncing on this device', zh: '退出同步' },
   deleteAccount: { en: 'Delete account', zh: '删除账号' },
   deleteAsk: { en: 'Delete the account and its synced copy? Notes on this device stay.', zh: '删除账号和云端副本？本机的记事会保留。' },
   synced: { en: 'Synced', zh: '已同步' },

@@ -712,7 +712,7 @@ function renderAccount() {
   const btn = $('syncBtn');
   btn.className = `btn nt-sync s-${a ? status : 'off'}`;
   const word = !a ? s('sync') : { off: s('sync'), locked: s('unlock'), syncing: s('syncing'), synced: s('synced'), offline: s('offline'), error: s('syncFailed'), 'needs-link': s('finishSync') }[status];
-  btn.innerHTML = `${a ? SYNC_ICON : FACE}<span></span><i class="dot"></i>`;
+  btn.innerHTML = `${a ? SYNC_ICON : FACE}<span></span><i class="dot"></i>${a ? '<b class="caret">▾</b>' : ''}`;
   btn.querySelector('span')!.textContent = word;
   btn.title = lastSync && status === 'synced' ? new Date(lastSync).toLocaleTimeString() : '';
 }
@@ -741,6 +741,8 @@ function menuItems(): HTMLElement[] {
     : [
         note,
         a.name ? h('div', { class: 'nt-menu-note' }, `${s('name')}: ${a.name}`) : null,
+        status === 'locked' && a.cred ? item(s('unlock'), () => void sync.unlock().then(() => syncNow(), (err) => toast(errorText(err))), 'primary') : null,
+        status === 'locked' && !a.cred ? item(s('nameSignIn'), () => nameSignIn(), 'primary') : null,
         status === 'needs-link' ? item(s('finishSync'), () => askBirthdays(), 'primary') : null,
         item(a.name ? s('changeBirthdays') : s('setBirthdays'), () => birthdaysForm('change')),
         item(s('addDevice'), () => void offerQr()),
@@ -858,7 +860,7 @@ function nameSignIn() {
     const [, a, b] = [...$('codeBody').querySelectorAll<HTMLInputElement>('input')];
     await sync.signInWithSecret(n.input.value, a.value, b.value);
     await done();
-  });
+  }, button(s('newSync'), () => birthdaysForm('new')));
 }
 /** Signed in with Face ID on a new device: the two birthdays open the notes. */
 function askBirthdays() {
@@ -1108,7 +1110,6 @@ function wire() {
   $('syncBtn').onclick = (e) => {
     e.stopPropagation();
     if (locked) return;
-    if (sync.account() && status === 'locked') return void sync.unlock().then(() => syncNow(), (err) => toast(errorText(err)));
     menu.replaceChildren(...menuItems());
     menu.hidden = !menu.hidden;
   };

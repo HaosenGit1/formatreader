@@ -41,13 +41,14 @@
 .nt-link:hover { color: var(--fg); }
 .nt-acct { position: relative; }
 .nt-sync svg { width: 15px; height: 15px; }
+.nt-sync .caret { margin-left: -2px; color: var(--muted); font-size: 11px; font-weight: 400; }
 .nt-sync .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
 .nt-sync.s-synced .dot { background: var(--good); }
 .nt-sync.s-syncing .dot { background: var(--gold); animation: nt-pulse 1s infinite alternate; }
 .nt-sync.s-error .dot, .nt-sync.s-needs-code .dot { background: var(--red); }
 .nt-sync.s-locked .dot, .nt-sync.s-offline .dot { background: var(--muted); }
 @keyframes nt-pulse { to { opacity: 0.3; } }
-.nt-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 200px; width: 250px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.nt-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 200px; width: min(260px, calc(100vw - 24px)); max-height: calc(100vh - 90px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
 .nt-menu button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; cursor: pointer; }
 .nt-menu button:hover { background: var(--surface-2); }
 .nt-menu button.warn:hover { background: var(--red-soft); color: var(--red); }
