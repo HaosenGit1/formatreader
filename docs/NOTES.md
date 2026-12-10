@@ -9,6 +9,12 @@ separate page: it never sees files opened in FormatReader.
 - The day a note mentions is picked up ("下周三", "月底", "next Friday", "in 2 weeks"…,
   `src/notes/dates.ts`, tested in `tests/notes/dates.test.ts`). Notes without a date
   belong to the day they were written.
+- Repeating notes (`src/notes/repeat.ts`, `tests/notes/repeat.test.ts`): every day, weekdays,
+  every week / 2 weeks, every month (a day, or the last day), every year — picked from the
+  ↻ menu or understood from the words ("每周三开例会", "每月15号还信用卡", "every monday").
+  Ticking one keeps that round as a done note (`of` = the note's id, so summaries count it)
+  and moves the note to its next date (missed rounds are skipped). The calendar marks later
+  rounds with a gold ring.
 - The list is grouped Earlier / Yesterday / Today / Later; yesterday and today sit side by
   side when there is room; every group folds away.
 - Watch, calendar (Chinese lunar dates and festivals on Chinese browsers), and a summary
@@ -19,7 +25,9 @@ separate page: it never sees files opened in FormatReader.
 
 ## Sync
 
-Optional, off until the visitor turns it on. Anyone can use it.
+Optional, off until the visitor turns it on. Anyone can use it. Only notes sync: the
+page says so on the lock screen, in the Sync menu and at the bottom ("Only notes sync.
+Files open on your device and are never uploaded.").
 
 - **Account = passkey** (Face ID, Touch ID, Windows Hello, a phone). No e-mail, no
   password. The same passkey locks the page when it is opened again and after 10 minutes

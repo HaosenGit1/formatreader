@@ -47,7 +47,7 @@
 .nt-sync.s-error .dot, .nt-sync.s-needs-code .dot { background: var(--red); }
 .nt-sync.s-locked .dot, .nt-sync.s-offline .dot { background: var(--muted); }
 @keyframes nt-pulse { to { opacity: 0.3; } }
-.nt-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 200px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.nt-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 200px; width: 250px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
 .nt-menu button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; cursor: pointer; }
 .nt-menu button:hover { background: var(--surface-2); }
 .nt-menu button.warn:hover { background: var(--red-soft); color: var(--red); }
@@ -142,6 +142,16 @@
 .nt-hint:empty { display: none; }
 .nt-hint.bad { color: var(--red); }
 
+/* repeating notes */
+.nt-repchip { background: none; font: inherit; font-size: 14px; cursor: pointer; }
+.nt-repchip.set { border-style: solid; border-color: var(--gold); color: var(--gold); }
+.nt-rep { padding: 1px 9px; border: 1px solid var(--gold); border-radius: 999px; background: var(--gold-soft); color: var(--gold); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.nt-day .mark.rep { background: none; border: 1.5px solid var(--gold); width: 6px; height: 6px; }
+.nt-pop { position: absolute; z-index: 70; min-width: 160px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.nt-pop button { display: block; width: 100%; padding: 7px 12px 7px 28px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; cursor: pointer; position: relative; }
+.nt-pop button:hover { background: var(--surface-2); }
+.nt-pop button.on::before { content: '✓'; position: absolute; left: 10px; color: var(--accent); }
+
 /* day groups */
 .nt-main { container-type: inline-size; min-width: 0; }
 .nt-filter { margin: 18px 2px -4px; }
@@ -203,6 +213,12 @@
 .nt-done-head button { border: 0; background: none; padding: 2px 0; color: inherit; cursor: pointer; }
 .nt-clear { margin-left: auto; }
 .nt-clear:hover { color: var(--red) !important; }
+
+/* what sync covers */
+.nt-scope { color: var(--muted); font-size: 12px; }
+.nt-page-scope { margin: 36px 2px 0; padding-top: 14px; border-top: 1px solid var(--line); text-align: center; }
+.nt-menu-note b { display: inline-block; margin-top: 4px; color: var(--fg); font-weight: 500; }
+.nt-lock-btn svg { width: 18px; height: 18px; }
 
 /* lock */
 .nt-locked .nt-wrap, .nt-locked .nt-head > :not(.nt-acct) { visibility: hidden; }

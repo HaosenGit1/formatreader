@@ -4,6 +4,7 @@
  * deleted note leaves a marker for a while so the deletion reaches every device.
  */
 import { daysFrom, fromYmd, ymd } from './dates';
+import { cleanRepeat, type Repeat } from './repeat';
 
 export interface Note {
   id: string;
@@ -16,6 +17,10 @@ export interface Note {
   done: boolean;
   doneAt?: number | null;
   file?: { name: string; size: number; type: string };
+  /** Repeats (needs a due date: the next time it is due). */
+  repeat?: Repeat;
+  /** A finished round of a repeating note (its id). */
+  of?: string;
   /** Deleted (kept as a marker until every device has seen it). */
   gone?: boolean;
 }
@@ -43,6 +48,8 @@ export function clean(list: unknown): Note[] {
       doneAt: typeof n.doneAt === 'number' ? n.doneAt : null,
       file: n.file && typeof (n.file as { name?: unknown }).name === 'string' ? (n.file as Note['file']) : undefined,
       gone: n.gone === true || undefined,
+      repeat: typeof n.due === 'string' ? cleanRepeat(n.repeat) : undefined,
+      of: typeof n.of === 'string' ? n.of.slice(0, 64) : undefined,
     });
   }
   return out;

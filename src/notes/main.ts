@@ -16,6 +16,7 @@ import { s } from './strings';
 import { dayOf, loadLocal, merge, ORDER, saveLocal, sorted, tone, uid, visible, type Note } from './store';
 import * as sync from './sync';
 import { STOP_ALONE, STOP_END } from './voice-words';
+import { detectRepeat, nextOpen, occurrences, PRESETS, presetLabel, repeatLabel, withDay, type Repeat } from './repeat';
 
 const zh = lang() === 'zh';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -111,6 +112,45 @@ function picker(input: HTMLInputElement) {
   });
 }
 
+/** A small menu under a button: [label, action, ticked?]. Closes on any other click. */
+function popMenu(anchor: HTMLElement, items: Array<[string, () => void, boolean?]>) {
+  document.querySelector('.nt-pop')?.remove();
+  const box = h('div', { class: 'nt-pop', role: 'menu' });
+  for (const [label, fn, on] of items) {
+    const b = h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(!!on), class: on ? 'on' : '' }, label);
+    b.onclick = (e) => {
+      e.stopPropagation();
+      box.remove();
+      fn();
+    };
+    box.append(b);
+  }
+  document.body.append(box);
+  const r = anchor.getBoundingClientRect();
+  box.style.left = `${Math.min(r.left + scrollX, scrollX + innerWidth - box.offsetWidth - 8)}px`;
+  box.style.top = `${r.bottom + scrollY + 6}px`;
+  setTimeout(() => document.addEventListener('click', () => box.remove(), { once: true }));
+}
+const sameRepeat = (a: Repeat | null | undefined, b: Repeat | null | undefined) => (!a && !b) || (!!a && !!b && a.f === b.f && a.n === b.n);
+function repeatItems(current: Repeat | null | undefined, pick: (r: Repeat | null) => void): Array<[string, () => void, boolean?]> {
+  return PRESETS.map(({ key, r }) => [presetLabel(key, zh), () => pick(r), sameRepeat(current, r)]);
+}
+
+/** Ticking a repeating note: this round is kept as done (summaries count it), the note moves to its next date. */
+function finishRound(n: Note) {
+  const now = Date.now();
+  const round: Note = { id: uid(), text: n.text, created: now, updated: now, due: n.due, done: true, doneAt: now, of: n.id };
+  const before = n.due;
+  notes.push(round);
+  Object.assign(n, { due: nextOpen(n.due!, n.repeat!), updated: now });
+  save();
+  render();
+  toast(`${s('doneNext')} ${monthDay(n.due!)} ${weekday(n.due!)}`, () => {
+    Object.assign(round, { gone: true, updated: Date.now() });
+    update(n.id, { due: before });
+  });
+}
+
 // ------------------------------------------------------------------ one note
 
 function row(n: Note): HTMLElement {
@@ -120,7 +160,7 @@ function row(n: Note): HTMLElement {
   check.innerHTML = CHECK;
   check.onclick = () => {
     li.classList.add('leaving');
-    setTimeout(() => update(n.id, { done: !n.done, doneAt: n.done ? null : Date.now() }), 200);
+    setTimeout(() => (n.repeat && n.due && !n.done ? finishRound(n) : update(n.id, { done: !n.done, doneAt: n.done ? null : Date.now() })), 200);
   };
   const text = h('p', { class: 'nt-text', title: s('edit') }, n.text);
   text.onclick = () => edit(text, n);
@@ -129,10 +169,17 @@ function row(n: Note): HTMLElement {
   pick.onchange = () => update(n.id, { due: pick.value || null, dueAuto: false });
   picker(pick);
   const badge = h('span', { class: `nt-badge${n.due ? '' : ' empty'}`, title: s('changeDate') }, n.due ? dueText(n.due) : `+ ${s('date')}`, pick);
+  const rep = n.repeat && !n.done ? h('button', { type: 'button', class: 'nt-rep', title: s('repeat') }, `↻ ${repeatLabel(n.repeat, n.due, zh)}`) : null;
+  if (rep)
+    rep.onclick = (e) => {
+      e.stopPropagation();
+      popMenu(rep, repeatItems(n.repeat, (r) => update(n.id, { repeat: r && n.due ? withDay(r, n.due) : undefined })));
+    };
   const meta = h(
     'div',
     { class: 'nt-meta' },
     n.due ? badge : null,
+    rep,
     t === 'urgent' ? h('span', { class: 'nt-flag' }, s('urgent')) : null,
     n.file ? h('span', { class: 'nt-file', title: n.file.type || '' }, sizeText(n.file.size)) : null,
     h('span', {}, n.done && n.doneAt ? `✓ ${timeText(n.doneAt)}` : timeText(n.created)),
@@ -158,7 +205,9 @@ function edit(p: HTMLElement, n: Note) {
     const value = p.innerText.trim();
     if (keep && value && value !== n.text) {
       const d = detectDate(value);
-      update(n.id, d && d !== n.due && (n.dueAuto || !n.due) ? { text: value, due: d, dueAuto: true } : { text: value });
+      const rr = !n.repeat ? detectRepeat(value) : null;
+      if (rr) update(n.id, { text: value, due: rr.due, dueAuto: true, repeat: withDay(rr.repeat, rr.due) });
+      else update(n.id, d && d !== n.due && (n.dueAuto || !n.due) ? { text: value, due: d, dueAuto: true } : { text: value });
     } else render();
   };
   p.onkeydown = (e) => {
@@ -272,6 +321,10 @@ function renderCalendar() {
   ($('calToday') as HTMLButtonElement).disabled = !view;
   const byDay: Record<string, Note[]> = {};
   for (const n of live()) if (!n.done) (byDay[dayOf(n)] ??= []).push(n);
+  const gridFrom = ymd(addDays(first, -((first.getDay() + 6) % 7)));
+  const gridTo = ymd(addDays(first, 42));
+  const later: Record<string, number> = {}; // later rounds of repeating notes
+  for (const n of live()) if (n.repeat && n.due && !n.done) for (const d of occurrences(n.due, n.repeat, gridFrom, gridTo).slice(1)) later[d] = (later[d] ?? 0) + 1;
   const lead = (first.getDay() + 6) % 7; // weeks start on Monday
   const inMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const start = addDays(first, -lead);
@@ -291,7 +344,7 @@ function renderCalendar() {
       { type: 'button', class: cls, title: [`${monthDay(ds)} ${weekday(ds)}`, lu && `农历${lu.month}${lu.dayName}`, fest, due.length && `${s('toDo')} ${due.length}`].filter(Boolean).join(' · ') },
       h('span', { class: 'n' }, String(d.getDate())),
       small ? h('span', { class: `l${fest ? ' fest' : ''}` }, small) : null,
-      worst ? h('span', { class: `mark t-${worst === 'none' ? 'soon' : worst}` }) : null,
+      worst ? h('span', { class: `mark t-${worst === 'none' ? 'soon' : worst}` }) : later[ds] ? h('span', { class: 'mark rep' }) : null,
     );
     b.onclick = () => selectDay(ds === selectedDay ? null : ds);
     cells.push(b);
@@ -377,13 +430,25 @@ function tick() {
 const input = $('input') as HTMLTextAreaElement;
 let chosenDate: string | null = null; // '' = "no date", picked by hand
 let detected: string | null = null;
+let chosenRepeat: Repeat | null | undefined; // undefined: from the words; null: "does not repeat"
+let detectedRepeat: { repeat: Repeat; due: string } | null = null;
+const composerRepeat = () => (chosenRepeat === undefined ? (detectedRepeat?.repeat ?? null) : chosenRepeat);
+const composerDue = () => {
+  if (chosenDate === '') return composerRepeat() ? ymd(dayStart()) : null;
+  return chosenDate ?? (chosenRepeat === undefined ? detectedRepeat?.due : null) ?? detected ?? selectedDay ?? (composerRepeat() ? ymd(dayStart()) : null);
+};
 function grow() {
   input.style.height = 'auto';
   input.style.height = Math.min(input.scrollHeight, 220) + 'px';
 }
 function refreshComposer() {
   detected = detectDate(input.value);
-  const due = chosenDate === '' ? null : (chosenDate ?? detected ?? selectedDay);
+  detectedRepeat = detectRepeat(input.value);
+  const due = composerDue();
+  const repeat = composerRepeat();
+  const rc = $('repChip');
+  rc.className = `nt-chip nt-repchip${repeat ? ' set' : ''}`;
+  rc.textContent = repeat ? `↻ ${repeatLabel(repeat, due, zh)}` : `↻ ${s('repeat')}`;
   const chip = $('chip');
   chip.classList.toggle('set', !!due);
   ($('chipDate') as HTMLInputElement).value = due ?? '';
@@ -405,11 +470,13 @@ function refreshComposer() {
 function submit() {
   if (listening) stopListening();
   if (!input.value.trim()) return;
-  const due = chosenDate === '' ? null : (chosenDate ?? detected ?? selectedDay);
-  addNote(input.value, { due, dueAuto: !chosenDate && !!detected });
+  const due = composerDue();
+  const repeat = composerRepeat();
+  addNote(input.value, { due, dueAuto: !chosenDate && !!(detected || detectedRepeat), ...(repeat && due ? { repeat: withDay(repeat, due) } : {}) });
   toast(due && due !== ymd(dayStart()) ? `${s('added')} → ${monthDay(due)} ${weekday(due)}` : s('added'));
   input.value = '';
   chosenDate = null;
+  chosenRepeat = undefined;
   refreshComposer();
   input.focus();
 }
@@ -632,6 +699,7 @@ function errorText(e: unknown) {
   )[code] ?? s('syncFailed');
 }
 
+const FACE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10v1M15 10v1M12 10v3.5h-1M9.5 16a3.5 3.5 0 0 0 5 0"/></svg>';
 const SYNC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9M4 5v4h4M4 13a8 8 0 0 0 14.3 4.9M20 19v-4h-4"/></svg>';
 function renderAccount() {
   const a = sync.account();
@@ -652,7 +720,7 @@ function menuItems(): HTMLElement[] {
     };
     return b;
   };
-  const note = h('div', { class: 'nt-menu-note' }, s('syncNote'));
+  const note = h('div', { class: 'nt-menu-note' }, s('syncNote'), h('br'), h('b', {}, s('scope')));
   const backup = [item(s('export'), () => exportNotes(notes)), item(s('import'), () => $('importFile').click())];
   if (!a) return [note, item(s('turnOn'), () => void turnOn()), item(s('signIn'), () => void signIn()), h('hr'), ...backup];
   return [
@@ -669,6 +737,7 @@ function menuItems(): HTMLElement[] {
 async function turnOn() {
   try {
     await sync.createAccount();
+    toast(s('scope'));
     setStatus('syncing');
     await syncNow();
   } catch (e) {
@@ -743,8 +812,10 @@ function showLock() {
   document.body.classList.add('nt-locked');
   $('lock').hidden = false;
   $('lockTitle').textContent = s('title');
-  $('lockBtn').textContent = s('unlock');
+  $('lockBtn').innerHTML = `${FACE}<span></span>`;
+  $('lockBtn').querySelector('span')!.textContent = s('faceUnlock');
   $('lockFoot').textContent = s('syncNote');
+  $('lockScope').textContent = s('scope');
   $('lockMsg').textContent = '';
   render();
 }
@@ -773,6 +844,7 @@ async function tryUnlock() {
 
 function wire() {
   input.placeholder = s('placeholder');
+  $('pageScope').textContent = s('scope');
   $('add').textContent = s('add');
   $('reportBtn').textContent = s('summary');
   $('calToday').textContent = s('today');
@@ -801,6 +873,10 @@ function wire() {
     refreshComposer();
   });
   picker(chipDate);
+  $('repChip').onclick = (e) => {
+    e.stopPropagation();
+    popMenu($('repChip'), repeatItems(composerRepeat(), (r) => ((chosenRepeat = r), refreshComposer())));
+  };
 
   $('mic').onclick = () => (listening ? stopListening() : startListening());
   for (const b of document.querySelectorAll<HTMLButtonElement>('.nt-lang button')) {
