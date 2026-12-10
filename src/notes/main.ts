@@ -474,6 +474,7 @@ function tick() {
     shownDay = ymd(now);
     render();
     refreshComposer();
+    monthEnd();
   }
   setTimeout(tick, 1000 - now.getMilliseconds());
 }
@@ -642,8 +643,10 @@ function presetRange(kind: string): [Date, Date] | null {
   return null;
 }
 function reportData() {
-  let from = ($('rpFrom') as HTMLInputElement).value;
-  let to = ($('rpTo') as HTMLInputElement).value;
+  const label = rpKind === 'custom' ? '' : `${s(rpKind as 'week')}：`.replace('：', zh ? '：' : ': ');
+  return summaryData(($('rpFrom') as HTMLInputElement).value, ($('rpTo') as HTMLInputElement).value, label);
+}
+function summaryData(from: string, to: string, label = '') {
   if (!from || !to) return null;
   if (from > to) [from, to] = [to, from];
   const inRange = live().filter((n) => {
@@ -654,7 +657,6 @@ function reportData() {
   const done = inRange.filter((n) => n.done).sort(byDay);
   const open = inRange.filter((n) => !n.done).sort(byDay);
   const rate = inRange.length ? Math.round((done.length / inRange.length) * 100) : 0;
-  const label = rpKind === 'custom' ? '' : `${s(rpKind as 'week')}：`.replace('：', zh ? '：' : ': ');
   return { done, open, total: inRange.length, rate, title: `${label}${monthDay(from)} – ${monthDay(to)}` };
 }
 const openStatus = (n: Note): [string, boolean] => {
@@ -690,8 +692,7 @@ function setRange(kind: string) {
   }
   renderReport();
 }
-function reportText() {
-  const r = reportData();
+function reportText(r = reportData()) {
   if (!r) return '';
   const line = (n: Note, isDone: boolean) => {
     const st = isDone ? '' : openStatus(n)[0];
@@ -762,6 +763,7 @@ function errorText(e: unknown) {
       'bad-name': s('badName'),
       'bad-day': s('badDay'),
       'need-both': s('needBoth'),
+      'bad-email': s('badEmail'),
     } as Record<string, string>
   )[code] ?? s('syncFailed');
 }
@@ -815,7 +817,7 @@ function menuItems(): HTMLElement[] {
     return b;
   };
   const note = h('div', { class: 'nt-menu-note' }, s('syncNote'), h('br'), h('b', {}, s('scope')));
-  const backup = [item(s('export'), () => exportNotes(notes)), item(s('import'), () => $('importFile').click())];
+  const backup = [item(s('export'), () => exportNotes(notes)), item(s('import'), () => $('importFile').click()), item(s('emailSetting'), () => askEmail()), item(s('clearAll'), () => askClear(), 'warn')];
   const out: Array<HTMLElement | null> = !a
     ? [note, faceIdHere ? item(bioSync(), () => void faceSync(), 'primary') : null, item(s('nameSignIn'), () => nameSignIn(), faceIdHere ? '' : 'primary'), h('hr'), ...backup]
     : [
@@ -1112,6 +1114,86 @@ async function tryUnlock() {
   }
 }
 
+// ------------------------------------------------------------------ month-end copy, e-mail, clearing
+
+const EMAIL = 'fr.notes.email';
+const MONTHLY = 'fr.notes.monthly'; // the last month downloaded, YYYY-MM
+const monthName = (y: number, m: number) => (zh ? `${y}年${m + 1}月` : new Date(y, m, 1).toLocaleDateString('en', { month: 'long', year: 'numeric' }));
+const fileFor = (label: string) => `${zh ? '记事本' : 'Notes'}-${label}.json`;
+
+/** Opens the visitor's own mail app with the text filled in (nothing goes through this site). */
+function mailTo(subject: string, body: string) {
+  const to = localStorage.getItem(EMAIL) ?? '';
+  const max = 6000; // some mail apps cut long links
+  const text = body.length > max ? body.slice(0, max) + `\n\n${s('mailCut')}` : body;
+  location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+}
+function askEmail(then?: () => void) {
+  const input = h('input', { type: 'email', class: 'nt-input', autocomplete: 'email', 'aria-label': s('emailSetting') }) as HTMLInputElement;
+  input.value = localStorage.getItem(EMAIL) ?? '';
+  form(s('emailSetting'), s('emailWhy'), [{ input, el: h('label', { class: 'nt-field' }, h('span', {}, s('email')), input) }], s('save'), async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.value.trim())) throw new sync.SyncError('bad-email');
+    localStorage.setItem(EMAIL, input.value.trim());
+    closeDialog();
+    toast(s('saved'));
+    then?.();
+  });
+}
+
+/** On the last day of a month (or the first visit after it): download that month's copy once, then offer to mail it. */
+function monthEnd() {
+  if (locked) return;
+  const now = dayStart();
+  const last = addDays(now, 1).getDate() === 1; // today is the month's last day
+  const m = last ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const key = `${m.getFullYear()}-${pad(m.getMonth() + 1)}`;
+  const done = localStorage.getItem(MONTHLY);
+  if (!done) return void localStorage.setItem(MONTHLY, key); // first use: start from here, no copy of the past
+  if (done >= key || !live().length) return;
+  localStorage.setItem(MONTHLY, key);
+  const name = monthName(m.getFullYear(), m.getMonth());
+  exportNotes(notes, fileFor(name));
+  const from = ymd(m);
+  const to = ymd(new Date(m.getFullYear(), m.getMonth() + 1, 0));
+  const send = () => mailTo(`${s('title')} · ${name}`, reportText(summaryData(from, to, `${name}：`)));
+  dialog(
+    s('monthSaved').replace('{m}', name),
+    line(s('monthSavedText'), 'nt-code-lead'),
+    button(s('sendEmail'), () => (localStorage.getItem(EMAIL) ? (send(), closeDialog()) : askEmail(send)), true),
+    button(s('notNow'), closeDialog),
+  );
+}
+
+/** Clear every note (here and, when synced, on every device) — after saving a copy if wanted. */
+function askClear() {
+  const all = live();
+  if (!all.length) return toast(s('nothingToClear'));
+  const days = all.map(dayOf).sort();
+  const everything = () => summaryData(days[0], days[days.length - 1], `${s('allNotes')}：`);
+  const clear = () => {
+    const now = Date.now();
+    for (const n of notes) if (!n.gone) Object.assign(n, { gone: true, updated: now });
+    save();
+    render();
+    closeDialog();
+    toast(s('cleared'));
+  };
+  const afterMail = () =>
+    dialog(s('clearAll'), line(s('sentAsk'), 'nt-code-lead'), button(s('sentYes'), clear, true), button(s('cancel'), closeDialog));
+  dialog(
+    s('clearAll'),
+    line(s('clearFirst'), 'nt-code-lead'),
+    sync.account() ? line(s('clearSynced')) : null,
+    button(s('downloadThenClear'), () => (exportNotes(notes, fileFor(ymd(new Date()))), clear()), true),
+    button(s('emailThenClear'), () => {
+      const go = () => (mailTo(`${s('title')} · ${s('allNotes')}`, reportText(everything())), afterMail());
+      return localStorage.getItem(EMAIL) ? go() : askEmail(go);
+    }),
+    button(s('clearNow'), () => confirm(s('clearSure')) && clear()),
+    button(s('cancel'), closeDialog),
+  );
+}
+
 // ------------------------------------------------------------------ wiring
 
 function wire() {
@@ -1303,5 +1385,6 @@ sweep();
 if (!locked) input.focus();
 fromQr();
 scheduleSync(0);
+setTimeout(monthEnd, 1500);
 registerOffline();
 startAnalytics(`${s('title')} — FormatReader`);

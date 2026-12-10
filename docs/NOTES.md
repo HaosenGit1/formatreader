@@ -24,6 +24,13 @@ separate page: it never sees files opened in FormatReader.
 - A file dropped on the page becomes one line, "处理：<file name>". Only the name is read.
 - Watch, calendar (Chinese lunar dates and festivals on Chinese browsers), and a summary
   for this or last week / month or any dates, to copy or print.
+- Month end: on a month's last day (or the first visit after it) the page downloads that
+  month's copy once (`记事本-2026年11月.json`, restorable with Import) and offers "发送到邮箱":
+  a `mailto:` link opens the visitor's own mail app with the month's summary filled in, to the
+  address set in "每月邮箱" (kept on the device). Nothing goes through this site — the user chose
+  this over the site sending mail (which would see the notes in plain text).
+- "清空记事" asks first: download then clear, e-mail then clear, clear now, cancel. With sync on,
+  the notes are cleared on every device (deletion markers).
 - Works offline (the site's service worker stores the page once visited). Notes live in
   `localStorage` (`fr.notes`). Export / Import a JSON file (also reads backups of the old
   single-file 语音记事本).

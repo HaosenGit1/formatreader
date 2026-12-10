@@ -2,11 +2,11 @@
 import { clean, type Note } from './store';
 import { ymd } from './dates';
 
-export function exportNotes(notes: Note[]) {
+export function exportNotes(notes: Note[], fileName = `notes-${ymd(new Date())}.json`) {
   const blob = new Blob([JSON.stringify({ app: 'FormatReader Notes', version: 1, exported: new Date().toISOString(), notes }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `notes-${ymd(new Date())}.json`;
+  a.download = fileName;
   document.body.append(a);
   a.click();
   a.remove();
