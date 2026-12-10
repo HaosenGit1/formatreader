@@ -27,8 +27,9 @@ export function dynamoStore(table, now = () => Date.now()) {
       const r = await db.send(
         new QueryCommand({
           TableName: table,
-          KeyConditionExpression: 'pk = :p AND begins_with(sk, :s)',
-          ExpressionAttributeValues: { ':p': `USER#${uid}`, ':s': prefix },
+          // DynamoDB refuses begins_with on an empty string: no prefix means every item.
+          KeyConditionExpression: prefix ? 'pk = :p AND begins_with(sk, :s)' : 'pk = :p',
+          ExpressionAttributeValues: prefix ? { ':p': `USER#${uid}`, ':s': prefix } : { ':p': `USER#${uid}` },
           ExclusiveStartKey: start,
         }),
       );
