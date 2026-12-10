@@ -139,15 +139,17 @@ function repeatItems(current: Repeat | null | undefined, pick: (r: Repeat | null
 /** Ticking a repeating note: this round is kept as done (summaries count it), the note moves to its next date. */
 function finishRound(n: Note) {
   const now = Date.now();
-  const round: Note = { id: uid(), text: n.text, created: now, updated: now, due: n.due, done: true, doneAt: now, of: n.id };
+  // This round keeps its 完成情况; the next round starts blank.
+  const round: Note = { id: uid(), text: n.text, created: now, updated: now, due: n.due, done: true, doneAt: now, of: n.id, ...(n.remark ? { remark: n.remark } : {}) };
+  const remarkBefore = n.remark;
   const before = n.due;
   notes.push(round);
-  Object.assign(n, { due: nextOpen(n.due!, n.repeat!), updated: now });
+  Object.assign(n, { due: nextOpen(n.due!, n.repeat!), updated: now, remark: undefined });
   save();
   render();
   toast(`${s('doneNext')} ${monthDay(n.due!)} ${weekday(n.due!)}`, () => {
     Object.assign(round, { gone: true, updated: Date.now() });
-    update(n.id, { due: before });
+    update(n.id, { due: before, remark: remarkBefore });
   });
 }
 
@@ -163,6 +165,16 @@ function row(n: Note): HTMLElement {
     setTimeout(() => (n.repeat && n.due && !n.done ? finishRound(n) : update(n.id, { done: !n.done, doneAt: n.done ? null : Date.now() })), 200);
   };
   const text = h('p', { class: 'nt-text', title: s('edit') }, n.text);
+  // 完成情况: a line under the note, in another typeface.
+  const remark = h('p', { class: 'nt-remark', title: s('remark') }, n.remark ?? '');
+  remark.hidden = !n.remark;
+  remark.onclick = () => editRemark(remark, n);
+  const addRemark = n.remark ? null : h('button', { type: 'button', class: 'nt-add-remark' }, `+ ${s('remark')}`);
+  if (addRemark)
+    addRemark.onclick = () => {
+      remark.hidden = false;
+      editRemark(remark, n);
+    };
   text.onclick = () => edit(text, n);
   const pick = h('input', { class: 'nt-datepick', type: 'date', 'aria-label': s('changeDate') }) as HTMLInputElement;
   pick.value = n.due ?? '';
@@ -184,14 +196,38 @@ function row(n: Note): HTMLElement {
     n.file ? h('span', { class: 'nt-file', title: n.file.type || '' }, sizeText(n.file.size)) : null,
     h('span', {}, n.done && n.doneAt ? `✓ ${timeText(n.doneAt)}` : timeText(n.created)),
     !n.due && !n.done ? badge : null,
+    addRemark,
   );
   const del = h('button', { class: 'nt-del', type: 'button', title: s('delete'), 'aria-label': s('delete') }, '×');
   del.onclick = () => {
     remove(n.id);
     toast(s('deleted'), () => update(n.id, { gone: false }));
   };
-  li.append(check, h('div', { class: 'nt-body' }, text, meta), del);
+  li.append(check, h('div', { class: 'nt-body' }, text, remark, meta), del);
   return li;
+}
+
+function editRemark(p: HTMLElement, n: Note) {
+  if (p.isContentEditable) return;
+  p.contentEditable = 'true';
+  p.dataset.placeholder = s('remarkHint');
+  p.focus();
+  getSelection()?.selectAllChildren(p);
+  getSelection()?.collapseToEnd();
+  const finish = (keep: boolean) => {
+    p.contentEditable = 'false';
+    const value = p.innerText.trim();
+    if (keep && value !== (n.remark ?? '')) update(n.id, { remark: value || undefined });
+    else render();
+  };
+  p.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      finish(true);
+    }
+    if (e.key === 'Escape') finish(false);
+  };
+  p.onblur = () => finish(true);
 }
 
 function edit(p: HTMLElement, n: Note) {
@@ -609,7 +645,7 @@ function renderReport() {
   if (!r) return body.replaceChildren(h('p', { class: 'nt-none' }, s('pickDates')));
   const line = (n: Note, isDone: boolean) => {
     const [st, bad] = isDone ? [n.doneAt ? `✓ ${monthDay(ymd(new Date(n.doneAt)))}` : '✓', false] : openStatus(n);
-    return h('div', { class: `nt-rp-row${isDone ? ' done' : ''}` }, h('span', { class: 'mk' }, isDone ? '✓' : '○'), h('span', { class: 'd' }, `${monthDay(dayOf(n))} ${weekday(dayOf(n))}`), h('span', { class: 'tx' }, n.text), h('span', { class: `st${bad ? ' bad' : ''}` }, st));
+    return h('div', { class: `nt-rp-row${isDone ? ' done' : ''}` }, h('span', { class: 'mk' }, isDone ? '✓' : '○'), h('span', { class: 'd' }, `${monthDay(dayOf(n))} ${weekday(dayOf(n))}`), h('span', { class: 'tx' }, n.text, n.remark ? h('span', { class: 'nt-remark nt-rp-remark' }, n.remark) : null), h('span', { class: `st${bad ? ' bad' : ''}` }, st));
   };
   const stat = (num: string | number, word: string, cls = '') => h('div', { class: `nt-stat ${cls}` }, h('b', {}, String(num)), h('span', {}, word));
   const bar = h('div', { class: 'nt-bar' }, h('i', { style: `width:${r.rate}%` }));
@@ -635,7 +671,7 @@ function reportText() {
   if (!r) return '';
   const line = (n: Note, isDone: boolean) => {
     const st = isDone ? '' : openStatus(n)[0];
-    return `${isDone ? '✓' : '○'} ${monthDay(dayOf(n))} ${weekday(dayOf(n))}  ${n.text}${st ? ` (${st})` : ''}`;
+    return `${isDone ? '✓' : '○'} ${monthDay(dayOf(n))} ${weekday(dayOf(n))}  ${n.text}${st ? ` (${st})` : ''}${n.remark ? `\n      ${s('remark')}：${n.remark}` : ''}`;
   };
   return [
     `${s('summary')} ${r.title}`,

@@ -19,6 +19,8 @@ export interface Note {
   file?: { name: string; size: number; type: string };
   /** Repeats (needs a due date: the next time it is due). */
   repeat?: Repeat;
+  /** 完成情况: how it went (shown under the note in another typeface). */
+  remark?: string;
   /** A finished round of a repeating note (its id). */
   of?: string;
   /** Deleted (kept as a marker until every device has seen it). */
@@ -50,6 +52,7 @@ export function clean(list: unknown): Note[] {
       gone: n.gone === true || undefined,
       repeat: typeof n.due === 'string' ? cleanRepeat(n.repeat) : undefined,
       of: typeof n.of === 'string' ? n.of.slice(0, 64) : undefined,
+      remark: typeof n.remark === 'string' && n.remark.trim() ? n.remark.slice(0, 4000) : undefined,
     });
   }
   return out;

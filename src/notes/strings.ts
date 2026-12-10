@@ -35,6 +35,8 @@ export const s = strings({
   deleted: { en: 'Deleted', zh: '已删除' },
   undo: { en: 'Undo', zh: '撤销' },
   added: { en: 'Added', zh: '已添加' },
+  remark: { en: 'How it went', zh: '完成情况' },
+  remarkHint: { en: 'How did it go?', zh: '写下完成情况…' },
   repeat: { en: 'Repeat', zh: '重复' },
   doneNext: { en: 'Done · next', zh: '已完成 · 下次' },
   prevMonth: { en: 'Previous month', zh: '上个月' },

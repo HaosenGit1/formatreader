@@ -39,4 +39,9 @@ describe('reading notes from storage, files and the synced copy', () => {
     expect(clean([{ id: 'q', text: '交电费', created: 9, due: null, done: true, doneAt: 10 }])[0]).toMatchObject({ updated: 9, done: true, doneAt: 10 });
   });
   test('not a list → nothing', () => expect(clean({ notes: 1 })).toEqual([]));
+  test('完成情况 is kept; blank ones are dropped', () => {
+    const [a, b] = clean([{ id: 'a', text: 'x', created: 1, remark: '已复位' }, { id: 'b', text: 'y', created: 1, remark: '   ' }]);
+    expect(a.remark).toBe('已复位');
+    expect(b.remark).toBeUndefined();
+  });
 });

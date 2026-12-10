@@ -143,6 +143,31 @@
 .nt-hint:empty { display: none; }
 .nt-hint.bad { color: var(--red); }
 
+/* 完成情况: a note's remark, in a calligraphic / italic face */
+.nt-remark {
+  margin: 4px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--gold);
+  color: color-mix(in srgb, var(--fg) 72%, var(--gold));
+  font-family: 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'Kai', 'Noto Serif CJK SC', Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  outline: 0;
+  cursor: text;
+}
+:lang(zh) .nt-remark { font-style: normal; }
+.nt-remark[contenteditable='true'] { background: var(--gold-soft); border-radius: 0 6px 6px 0; padding: 2px 8px 2px 10px; }
+.nt-remark[contenteditable='true']:empty::before { content: attr(data-placeholder); color: var(--muted); }
+.nt-item.done .nt-remark { opacity: 0.85; }
+.nt-add-remark { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+.nt-item:hover .nt-add-remark, .nt-add-remark:focus { opacity: 1; }
+@media (hover: none) { .nt-add-remark { opacity: 1; } }
+.nt-add-remark:hover { color: var(--gold); }
+.nt-rp-remark { display: block; margin-top: 3px; font-size: 13px; }
+
 /* repeating notes */
 .nt-repchip { background: none; font: inherit; font-size: 14px; cursor: pointer; }
 .nt-repchip.set { border-style: solid; border-color: var(--gold); color: var(--gold); }
