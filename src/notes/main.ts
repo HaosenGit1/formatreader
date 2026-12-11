@@ -320,6 +320,8 @@ interface Group {
   title: string;
   sub: string;
   items: Note[];
+  /** Done on this day: they stay in the day, struck through. */
+  doneItems?: Note[];
   /** Later rounds of repeating notes that fall on this day (shown light, as a preview). */
   ghosts?: Note[];
   always?: boolean;
@@ -378,9 +380,16 @@ const STRIP_DAYS = 32; // yesterday + a month ahead
 function dayBox(g: Group) {
   const ghosts = g.ghosts ?? [];
   const head = h('div', { class: `nt-sec nt-dayhead${g.today ? ' today' : ''}` }, h('h2', {}, g.title), h('span', { class: 'nt-sub' }, g.sub), h('span', { class: 'nt-cnt' }, g.items.length ? String(g.items.length) : ''));
-  const body = h('ul', { class: 'nt-list' }, ...(g.items.length ? g.items.map(row) : ghosts.length ? [] : [h('li', { class: 'nt-empty' }, s('none'))]), ...ghosts.map(ghostRow));
-  return h('section', { class: `nt-group nt-daycol${g.today ? ' today' : ''}`, 'data-day': g.key }, head, body);
+  const doneHere = g.doneItems ?? [];
+  const empty = !g.items.length && !ghosts.length && !doneHere.length;
+  const body = h('ul', { class: 'nt-list' }, ...g.items.map(row), ...(empty ? [h('li', { class: 'nt-empty' }, s('none'))] : []), ...doneHere.map(row), ...ghosts.map(ghostRow));
+  // Today pops up a little when the page opens (and when you come back to it).
+  const pop = g.today && popToday ? ' pop' : '';
+  if (pop) popToday = false;
+  return h('section', { class: `nt-group nt-daycol${g.today ? ' today' : ''}${pop}`, 'data-day': g.key }, head, body);
 }
+let popToday = true;
+let stripDone = new Set<string>();
 const narrow = () => (document.querySelector('.nt-main')?.clientWidth ?? 800) < 640;
 /** Shows a day of the strip: in the middle, with the day before and after (one day per screen on phones). */
 function scrollToDay(d: string, smooth = true) {
@@ -408,7 +417,13 @@ function stripBox(strip: HTMLElement) {
   const back = h('button', { type: 'button', class: 'nt-strip-btn nt-strip-today' }, s('today'));
   prev.onclick = () => step(-1);
   next.onclick = () => step(1);
-  back.onclick = () => scrollToDay(ymd(dayStart()));
+  back.onclick = () => {
+    scrollToDay(ymd(dayStart()));
+    const t = strip.querySelector('.nt-daycol.today');
+    t?.classList.remove('pop');
+    void (t as HTMLElement | null)?.offsetWidth;
+    t?.classList.add('pop');
+  };
   const sync = () => {
     const todayCol = strip.querySelector<HTMLElement>('.nt-daycol.today');
     const home = todayCol ? Math.max(0, narrow() ? todayCol.offsetLeft - strip.offsetLeft : todayCol.offsetLeft - strip.offsetLeft - (strip.clientWidth - todayCol.offsetWidth) / 2) : 0;
@@ -426,7 +441,7 @@ function render() {
   const inDay = (n: Note) => !selectedDay || dayOf(n) === selectedDay;
   const allOpen = all.filter((n) => !n.done);
   const open = sorted(allOpen.filter(inDay));
-  const done = all.filter((n) => n.done && inDay(n)).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
+  let done = all.filter((n) => n.done && inDay(n)).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
   const todayS = ymd(dayStart());
   const yestS = ymd(addDays(dayStart(), -1));
   const nice = (d: string) => `${monthDay(d)} · ${weekday(d)}`;
@@ -449,11 +464,17 @@ function render() {
       else if (d > lastS) later.items.push(n);
       else (byDay[d] ??= []).push(n);
     }
+    const doneByDay: Record<string, Note[]> = {};
+    for (const n of done) {
+      const d = dayOf(n);
+      if (d >= yestS && d <= lastS) (doneByDay[d] ??= []).push(n);
+    }
+    stripDone = new Set(Object.values(doneByDay).flat().map((n) => n.id));
     const rounds = laterRounds(allOpen, yestS, lastS);
     const tomS = ymd(addDays(dayStart(), 1));
     const dayTitle = (d: string) => (d === yestS ? s('yesterday') : d === todayS ? s('today') : d === tomS ? s('tomorrow') : monthDay(d));
     const daySub = (d: string) => (d === yestS || d === todayS || d === tomS ? nice(d) : weekday(d));
-    const strip = h('div', { class: 'nt-days' }, ...days.map((d) => dayBox({ key: d, title: dayTitle(d), sub: daySub(d), items: byDay[d] ?? [], ghosts: rounds[d] ?? [], today: d === todayS })));
+    const strip = h('div', { class: 'nt-days' }, ...days.map((d) => dayBox({ key: d, title: dayTitle(d), sub: daySub(d), items: byDay[d] ?? [], doneItems: doneByDay[d] ?? [], ghosts: rounds[d] ?? [], today: d === todayS })));
     const old = document.querySelector<HTMLElement>('.nt-days');
     const keep = old ? old.scrollLeft : null;
     list.replaceChildren(...[earlier.items.length ? groupBox(earlier) : null, stripBox(strip), later.items.length ? groupBox(later) : null].filter((x): x is HTMLElement => !!x));
@@ -468,6 +489,8 @@ function render() {
     filter.replaceChildren(b);
   }
   const box = $('doneBox');
+  // Done notes of the days in the strip are shown there (struck through); this list keeps the older ones.
+  if (!selectedDay) done = done.filter((n) => !stripDone.has(n.id));
   if (done.length) {
     const toggle = h('button', { type: 'button' }, `${showDone ? '▾' : '▸'} ${s('done')} ${done.length}`);
     toggle.onclick = () => {

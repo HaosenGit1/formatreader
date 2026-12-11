@@ -230,10 +230,12 @@
 .nt-strip-today { color: var(--gold); border-color: var(--gold); }
 .nt-strip-btn[hidden] { display: none; }
 .nt-days {
-  --unit: calc((100% - 36px) / 3.35);
+  --unit: calc((100% - 40px) / 3.45); /* yesterday + today (×1.45) + tomorrow fill the width exactly */
   display: flex;
   gap: 18px;
   padding-top: 40px; /* room for the buttons */
+  padding-bottom: 28px; /* room for today's shadow */
+  padding-left: 2px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -242,7 +244,27 @@
 }
 .nt-days::-webkit-scrollbar { display: none; }
 .nt-daycol { flex: 0 0 var(--unit); min-width: 0; scroll-snap-align: center; }
-.nt-daycol.today { flex-basis: calc(var(--unit) * 1.35); }
+.nt-daycol.today {
+  flex-basis: calc(var(--unit) * 1.45);
+  margin-top: -10px;
+  padding: 10px 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--line));
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 2px 4px rgb(20 20 40 / 0.05), 0 18px 40px -16px rgb(20 20 40 / 0.28);
+}
+.nt-daycol.today .nt-item { box-shadow: none; }
+.nt-daycol.today .nt-sec h2 { font-size: 22px; }
+/* the little pop when the page opens, or when you come back to today */
+.nt-daycol.today.pop { animation: nt-pop 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes nt-pop {
+  from { transform: translateY(8px) scale(0.95); opacity: 0.4; box-shadow: none; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .nt-daycol.today.pop { animation: none; } }
+/* done notes stay in their day, struck through, after the ones still to do */
+.nt-daycol .nt-item.done { padding-top: 9px; padding-bottom: 9px; border-style: dashed; }
+.nt-daycol .nt-item.done .nt-text { font-size: 14px; }
 .nt-daycol .nt-sec { margin-top: 0; cursor: default; }
 .nt-daycol .nt-sec:hover h2 { color: inherit; }
 .nt-flash-col .nt-dayhead h2 { animation: nt-flash-text 1.2s ease; }
@@ -250,6 +272,7 @@
 @container (max-width: 639px) {
   .nt-days { padding-top: 44px; }
   .nt-daycol, .nt-daycol.today { flex-basis: 86%; scroll-snap-align: start; }
+  .nt-daycol.today { margin-top: 0; }
 }
 .nt-group { min-width: 0; }
 .nt-sec { display: flex; align-items: baseline; gap: 10px; width: 100%; margin: 16px 0 8px; padding: 4px 2px; border: 0; background: none; text-align: left; cursor: pointer; }
