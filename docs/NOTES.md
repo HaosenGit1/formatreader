@@ -23,8 +23,9 @@ separate page: it never sees files opened in FormatReader.
   Ticking one keeps that round as a done note (`of` = the note's id, so summaries count it)
   and moves the note to its next date (missed rounds are skipped). The calendar marks later
   rounds with a gold ring.
-- Days are a strip to swipe through (touch, trackpad, or ‹ Today ›): yesterday, today (wider),
-  tomorrow … a month ahead, snapping one day at a time; one day per screen on phones (today
+- Days are a strip to swipe through (touch, trackpad, or ‹ Today ›): from the day before yesterday
+  to a month ahead, three equal days in view; whichever day is in the middle is raised (a gold-
+  edged card, slightly larger, with a small pop when it changes); today keeps its gold dot. It snapping one day at a time; one day per screen on phones (today
   first). Earlier unfinished notes sit above it, notes beyond the month below. Clicking a day in
   the calendar scrolls the strip to it. The strip moves on at midnight.
 - Repeating notes show, lightly, on every day of the strip they come back on: one small dashed

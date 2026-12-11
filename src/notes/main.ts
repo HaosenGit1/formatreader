@@ -383,12 +383,10 @@ function dayBox(g: Group) {
   const doneHere = g.doneItems ?? [];
   const empty = !g.items.length && !ghosts.length && !doneHere.length;
   const body = h('ul', { class: 'nt-list' }, ...g.items.map(row), ...(empty ? [h('li', { class: 'nt-empty' }, s('none'))] : []), ...doneHere.map(row), ...ghosts.map(ghostRow));
-  // Today pops up a little when the page opens (and when you come back to it).
-  const pop = g.today && popToday ? ' pop' : '';
-  if (pop) popToday = false;
-  return h('section', { class: `nt-group nt-daycol${g.today ? ' today' : ''}${pop}`, 'data-day': g.key }, head, body);
+  return h('section', { class: `nt-group nt-daycol${g.today ? ' today' : ''}`, 'data-day': g.key }, head, body);
 }
-let popToday = true;
+let firstFocus = true;
+let focusedDay = ''; // the day raised in the middle, kept across redraws
 let stripDone = new Set<string>();
 const narrow = () => (document.querySelector('.nt-main')?.clientWidth ?? 800) < 640;
 /** Shows a day of the strip: in the middle, with the day before and after (one day per screen on phones). */
@@ -410,20 +408,42 @@ function scrollToDay(d: string, smooth = true) {
 function stripBox(strip: HTMLElement) {
   const step = (k: number) => {
     const col = strip.querySelector<HTMLElement>('.nt-daycol:not(.today)');
-    strip.scrollBy({ left: k * ((col?.offsetWidth ?? 240) + 18), behavior: 'smooth' });
+    strip.scrollBy({ left: k * ((col?.offsetWidth ?? 240) + 22), behavior: 'smooth' });
   };
   const prev = h('button', { type: 'button', class: 'nt-strip-btn', 'aria-label': s('earlierDays') }, '‹');
   const next = h('button', { type: 'button', class: 'nt-strip-btn', 'aria-label': s('laterDays') }, '›');
   const back = h('button', { type: 'button', class: 'nt-strip-btn nt-strip-today' }, s('today'));
   prev.onclick = () => step(-1);
   next.onclick = () => step(1);
-  back.onclick = () => {
-    scrollToDay(ymd(dayStart()));
-    const t = strip.querySelector('.nt-daycol.today');
-    t?.classList.remove('pop');
-    void (t as HTMLElement | null)?.offsetWidth;
-    t?.classList.add('pop');
+  back.onclick = () => scrollToDay(ymd(dayStart()));
+  // The day nearest the middle is raised; when it changes, it pops.
+  let settle = 0;
+  const focus = (animate: boolean) => {
+    const mid = strip.scrollLeft + strip.clientWidth / (narrow() ? 4 : 2);
+    let best: HTMLElement | null = null;
+    let dist = Infinity;
+    for (const c of strip.querySelectorAll<HTMLElement>('.nt-daycol')) {
+      const d = Math.abs(c.offsetLeft - strip.offsetLeft + c.offsetWidth / 2 - mid);
+      if (d < dist) [best, dist] = [c, d];
+    }
+    if (!best || best.classList.contains('focus')) return;
+    strip.querySelectorAll('.nt-daycol.focus').forEach((c) => c.classList.remove('focus', 'pop'));
+    best.classList.add('focus');
+    const moved = best.dataset.day !== focusedDay;
+    focusedDay = best.dataset.day ?? '';
+    if (animate && moved) {
+      best.classList.add('pop');
+      best.addEventListener('animationend', () => best!.classList.remove('pop'), { once: true });
+    }
   };
+  strip.addEventListener('scroll', () => {
+    clearTimeout(settle);
+    settle = window.setTimeout(() => focus(true), 90);
+  }, { passive: true });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    focus(firstFocus);
+    firstFocus = false;
+  }));
   const sync = () => {
     const todayCol = strip.querySelector<HTMLElement>('.nt-daycol.today');
     const home = todayCol ? Math.max(0, narrow() ? todayCol.offsetLeft - strip.offsetLeft : todayCol.offsetLeft - strip.offsetLeft - (strip.clientWidth - todayCol.offsetWidth) / 2) : 0;
@@ -453,24 +473,25 @@ function render() {
     // A strip of days to swipe through: yesterday, today, tomorrow … a month ahead.
     // Today is wider; the strip moves on at midnight (tick()). Repeating notes also show,
     // lightly, on the days they come back on.
-    const days = Array.from({ length: STRIP_DAYS }, (_, i) => ymd(addDays(dayStart(), i - 1)));
+    const days = Array.from({ length: STRIP_DAYS }, (_, i) => ymd(addDays(dayStart(), i - 2)));
+    const firstS = days[0];
     const lastS = days[days.length - 1];
     const earlier: Group = { key: 'earlier', title: s('earlier'), sub: '', items: [] };
     const later: Group = { key: 'later', title: s('later'), sub: '', items: [] };
     const byDay: Record<string, Note[]> = {};
     for (const n of open) {
       const d = dayOf(n);
-      if (d < yestS) earlier.items.push(n);
+      if (d < firstS) earlier.items.push(n);
       else if (d > lastS) later.items.push(n);
       else (byDay[d] ??= []).push(n);
     }
     const doneByDay: Record<string, Note[]> = {};
     for (const n of done) {
       const d = dayOf(n);
-      if (d >= yestS && d <= lastS) (doneByDay[d] ??= []).push(n);
+      if (d >= firstS && d <= lastS) (doneByDay[d] ??= []).push(n);
     }
     stripDone = new Set(Object.values(doneByDay).flat().map((n) => n.id));
-    const rounds = laterRounds(allOpen, yestS, lastS);
+    const rounds = laterRounds(allOpen, firstS, lastS);
     const tomS = ymd(addDays(dayStart(), 1));
     const dayTitle = (d: string) => (d === yestS ? s('yesterday') : d === todayS ? s('today') : d === tomS ? s('tomorrow') : monthDay(d));
     const daySub = (d: string) => (d === yestS || d === todayS || d === tomS ? nice(d) : weekday(d));
@@ -553,7 +574,7 @@ function renderCalendar() {
       small ? h('span', { class: `l${fest ? ' fest' : ''}` }, small) : null,
       worst ? h('span', { class: `mark t-${worst === 'none' ? 'soon' : worst}` }) : later[ds] ? h('span', { class: 'mark rep' }) : null,
     );
-    b.onclick = () => (!selectedDay && ds >= ymd(addDays(dayStart(), -1)) && ds <= ymd(addDays(dayStart(), STRIP_DAYS - 2)) ? scrollToDay(ds) : selectDay(ds === selectedDay ? null : ds));
+    b.onclick = () => (!selectedDay && ds >= ymd(addDays(dayStart(), -2)) && ds <= ymd(addDays(dayStart(), STRIP_DAYS - 3)) ? scrollToDay(ds) : selectDay(ds === selectedDay ? null : ds));
     cells.push(b);
   }
   $('calGrid').replaceChildren(...cells);
