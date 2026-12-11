@@ -385,9 +385,6 @@ function dayBox(g: Group) {
   const body = h('ul', { class: 'nt-list' }, ...g.items.map(row), ...(empty ? [h('li', { class: 'nt-empty' }, s('none'))] : []), ...doneHere.map(row), ...ghosts.map(ghostRow));
   return h('section', { class: `nt-group nt-daycol${g.today ? ' today' : ''}`, 'data-day': g.key }, head, body);
 }
-let firstFocus = true;
-let focusedDay = ''; // the day raised in the middle, kept across redraws
-let popNext = false; // the next change of middle day pops (after Today / a calendar jump)
 let stripDone = new Set<string>();
 const narrow = () => (document.querySelector('.nt-main')?.clientWidth ?? 800) < 640;
 /** Shows a day of the strip: in the middle, with the day before and after (one day per screen on phones). */
@@ -397,7 +394,6 @@ function scrollToDay(d: string, smooth = true) {
   if (!strip || !col) return false;
   // Wide screens: the day in the middle, the day before and after beside it. Phones: that day.
   const left = narrow() ? col.offsetLeft - strip.offsetLeft : col.offsetLeft - strip.offsetLeft - (strip.clientWidth - col.offsetWidth) / 2;
-  if (smooth) popNext = true;
   strip.scrollTo({ left: Math.max(0, left), behavior: smooth ? 'smooth' : 'auto' });
   if (smooth) {
     col.classList.remove('nt-flash-col');
@@ -418,39 +414,24 @@ function stripBox(strip: HTMLElement) {
   prev.onclick = () => step(-1);
   next.onclick = () => step(1);
   back.onclick = () => scrollToDay(ymd(dayStart()));
-  // The day nearest the middle is raised; when it changes, it pops.
-  let settle = 0;
-  const focus = (animate: boolean) => {
-    const mid = strip.scrollLeft + strip.clientWidth / (narrow() ? 4 : 2);
-    let best: HTMLElement | null = null;
-    let dist = Infinity;
-    for (const c of strip.querySelectorAll<HTMLElement>('.nt-daycol')) {
+  // Continuous, like turning pages: every frame, each day's lift (0…1) follows its distance
+  // from the middle — nearer is larger, brighter, more raised. Display only, all in the page.
+  let frame = 0;
+  const paint = () => {
+    frame = 0;
+    const cols = strip.querySelectorAll<HTMLElement>('.nt-daycol');
+    const w = cols[0]?.offsetWidth ?? 300;
+    const mid = strip.scrollLeft + (narrow() ? w / 2 : strip.clientWidth / 2);
+    for (const c of cols) {
       const d = Math.abs(c.offsetLeft - strip.offsetLeft + c.offsetWidth / 2 - mid);
-      if (d < dist) [best, dist] = [c, d];
-    }
-    if (!best || best.classList.contains('focus')) return;
-    strip.querySelectorAll('.nt-daycol.focus').forEach((c) => c.classList.remove('focus', 'pop'));
-    best.classList.add('focus');
-    const moved = best.dataset.day !== focusedDay;
-    focusedDay = best.dataset.day ?? '';
-    if (animate && moved) {
-      best.classList.add('pop');
-      best.addEventListener('animationend', () => best!.classList.remove('pop'), { once: true });
+      const lift = Math.max(0, 1 - d / (w + 22));
+      c.style.setProperty('--lift', lift.toFixed(3));
     }
   };
-  // Swiping only raises the middle day (smoothly); the pop is kept for opening the page,
-  // "Today" and jumps from the calendar (popNext), so it does not fire all the time.
-  strip.addEventListener('scroll', () => {
-    clearTimeout(settle);
-    settle = window.setTimeout(() => {
-      focus(popNext);
-      popNext = false;
-    }, 90);
-  }, { passive: true });
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    focus(firstFocus);
-    firstFocus = false;
-  }));
+  const repaint = () => frame || (frame = requestAnimationFrame(paint));
+  strip.addEventListener('scroll', repaint, { passive: true });
+  addEventListener('resize', repaint);
+  requestAnimationFrame(() => requestAnimationFrame(paint));
   const sync = () => {
     const todayCol = strip.querySelector<HTMLElement>('.nt-daycol.today');
     const home = todayCol ? Math.max(0, narrow() ? todayCol.offsetLeft - strip.offsetLeft : todayCol.offsetLeft - strip.offsetLeft - (strip.clientWidth - todayCol.offsetWidth) / 2) : 0;
