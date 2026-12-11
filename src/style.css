@@ -2002,11 +2002,22 @@ html.fr-immersive .tab-strip {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px 10px;
-  max-height: 104px; /* two rows at most */
+  /* Two whole rows (each 36px, 8px apart) are shown; more rows scroll, a whole row at a time, so no row is
+     ever cut in half. */
+  max-height: 90px; /* 4 + 36 + 8 + 36 + 6 */
   margin: 0 0 -8px;
-  padding: 4px 8px 14px; /* room for the soft shadows */
-  overflow: hidden;
+  padding: 4px 8px 6px; /* room for the soft shadows */
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scroll-padding-top: 4px;
+  scrollbar-color: rgb(201 169 110 / 0.6) transparent;
+  scrollbar-width: thin;
   list-style: none;
+}
+
+.recent-list > .recent-item {
+  scroll-snap-align: start;
 }
 
 .recent-item {
