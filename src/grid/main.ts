@@ -18,7 +18,7 @@ type Kind = 'utility' | 'ipp' | 'other';
 interface Agg { i: number; name: string; kind: Kind; country: string; plannedMw: number; buildingMw: number; operMw: number; oldMw: number; oems: string; states: string[] }
 /** Timing of an opportunity: talk now, get in early, or probably too late (turbines likely chosen). */
 type Timing = 'hot' | 'early' | 'late';
-interface Opp { src: 'eia' | 'queue' | 'order'; name: string; who: string; co: number | null; country: string; url: string; state: string; county: string; lat: number; lon: number; mw: number; timing: Timing; stage: string; due: string; region: string; exact: boolean; offshore: boolean; brand: string }
+interface Opp { src: 'eia' | 'queue' | 'order'; name: string; who: string; co: number | null; country: string; url: string; state: string; county: string; lat: number; lon: number; mw: number; timing: Timing; stage: string; due: string; region: string; exact: boolean; offshore: boolean; brand: string; note: string }
 
 type Tab = 'opps' | 'canada' | 'companies' | 'dc';
 const state = {
@@ -67,17 +67,17 @@ function prepare() {
       const brand = brandOf.get(p[11]) ?? '';
       // Under construction, or a turbine order already announced → probably too late.
       const timing: Timing = ['U', 'V', 'TS'].includes(p[7]) || brand ? 'late' : 'hot';
-      return { src: 'eia', name: p[1], who: aggs[p[0]].name, co: p[0], country: 'US', url: '', state: p[2], county: p[3], lat: p[4], lon: p[5], mw: p[6], timing, stage: STAGE[p[7]]?.[lang] ?? p[7], due: p[8], region: 'EIA-860M', exact: true, offshore: !!p[10], brand };
+      return { src: 'eia', name: p[1], who: aggs[p[0]].name, co: p[0], country: 'US', url: '', state: p[2], county: p[3], lat: p[4], lon: p[5], mw: p[6], timing, stage: STAGE[p[7]]?.[lang] ?? p[7], due: p[8], region: 'EIA-860M', exact: true, offshore: !!p[10], brand, note: '' };
     }),
     ...D.queue.map((q): Opp => {
       const dueYear = Number(q[11].slice(0, 4)) || 0;
       // In study → early; agreement signed and more than a year out → talk now; building or due within a year → late.
       const timing: Timing = q[9] === 2 || (q[9] === 1 && dueYear && dueYear <= year) ? 'late' : q[9] === 1 ? 'hot' : 'early';
       const stage = CA_STATUS[q[8]]?.[lang] ?? (q[8] || t(q[9] === 2 ? 'qBuilding' : q[9] === 1 ? 'qIa' : 'qStudy'));
-      return { src: 'queue', name: q[1], who: q[2], co: null, country: q[14] || 'US', url: q[15] || '', state: q[3], county: q[4], lat: q[5], lon: q[6], mw: q[7], timing, stage, due: q[11], region: q[0], exact: false, offshore: !!q[12], brand: '' };
+      return { src: 'queue', name: q[1], who: q[2], co: null, country: q[14] || 'US', url: q[15] || '', state: q[3], county: q[4], lat: q[5], lon: q[6], mw: q[7], timing, stage, due: q[11], region: q[0], exact: false, offshore: !!q[12], brand: '', note: q[16] ?? '' };
     }),
     // Announced orders that are in no list above (mostly outside the US): turbines chosen, so late.
-    ...D.orders.filter((o) => !o[11]).map((o): Opp => ({ src: 'order', name: o[2], who: o[12], co: null, country: o[3], url: o[10], state: o[4], county: '', lat: o[5], lon: o[6], mw: o[7], timing: 'late', stage: t(o[8] === 'build' ? 'stBuild' : 'stPlan'), due: o[9], region: t('orderWord'), exact: false, offshore: false, brand: o[0] })),
+    ...D.orders.filter((o) => !o[11]).map((o): Opp => ({ src: 'order', name: o[2], who: o[12], co: null, country: o[3], url: o[10], state: o[4], county: '', lat: o[5], lon: o[6], mw: o[7], timing: 'late', stage: t(o[8] === 'build' ? 'stBuild' : 'stPlan'), due: o[9], region: t('orderWord'), exact: false, offshore: false, brand: o[0], note: '' })),
   ];
 }
 
@@ -116,7 +116,7 @@ function drawMap(fit = false) {
       // EIA projects (exact site): filled. Queue requests (placed at the county centre): ring.
       const m = L.circleMarker([o.lat, o.lon], { renderer, radius: radius(o.mw, 4), color: o.exact ? surface : c, weight: o.exact ? 1.5 : 2, fillColor: c, fillOpacity: o.exact ? 0.9 : 0.15 });
       m.bindTooltip(`${o.name} · ${fmt(o.mw)} MW · ${t(`t_${o.timing}`)}`);
-      m.bindPopup(() => pop([h('b', {}, o.name), `${t(`t_${o.timing}`)} · ${o.stage}${o.offshore ? ` · ${t('offshore')}` : ''}`, `${fmt(o.mw)} MW · ${where(o.county, o.state)}${o.exact ? '' : ` (${t('approx')})`}`, o.who && `${o.src === 'eia' ? t('companyShort') : t('developer')}: ${o.who}`, o.brand && `${t('orderedBrand')}: ${o.brand}`, o.due && `${t('due')}: ${o.due}`, srcLine(o), o.co !== null && coLink(o.co)]));
+      m.bindPopup(() => pop([h('b', {}, o.name), `${t(`t_${o.timing}`)} · ${o.stage}${o.offshore ? ` · ${t('offshore')}` : ''}`, `${o.mw ? fmt(o.mw) + ' MW' : t('mwUnknown')} · ${where(o.county, o.state)}${o.exact ? '' : ` (${t('approx')})`}`, o.who && `${o.src === 'eia' ? t('companyShort') : t('developer')}: ${o.who}`, o.brand && `${t('orderedBrand')}: ${o.brand}`, o.due && `${t('due')}: ${o.due}`, o.note && h('div', { class: 'gr-sub' }, o.note), srcLine(o), o.co !== null && coLink(o.co)]));
       m.addTo(layers.opps);
       if (state.tab !== 'dc' && (state.tab !== 'canada' || o.country === 'CA')) bounds.extend(m.getLatLng());
     }
@@ -163,11 +163,11 @@ function oppsView() {
 
 /** Canada: the procurements to watch, then who is developing the Canadian pipeline. */
 function canadaView() {
-  const ca = opps.filter((o) => o.country === 'CA' && (!state.st || o.state === state.st) && textMatch(o.name, o.who, o.county, o.region));
+  const ca = opps.filter((o) => o.country === 'CA' && (state.offshore || !o.offshore) && (!state.st || o.state === state.st) && textMatch(o.name, o.who, o.county, o.region));
   const devs = new Map<string, { name: string; mw: number; n: number; provs: Set<string>; hot: number }>();
   for (const o of ca) {
     const name = (o.who.split(' · ')[0] || '').trim();
-    if (!name) continue;
+    if (!name || name === '—') continue; // developer not announced yet
     const d = devs.get(name) ?? { name, mw: 0, n: 0, provs: new Set(), hot: 0 };
     d.mw += o.mw;
     d.n++;

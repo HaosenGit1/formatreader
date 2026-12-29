@@ -7,7 +7,7 @@ import { S, type Lang } from './strings';
 export type Company = [id: number, name: string, sector: number, country: string];
 export type Planned = [co: number, plant: string, state: string, county: string, lat: number, lon: number, mw: number, status: string, due: string, ba: string, offshore: number, plantId: number];
 export type Operating = [co: number, plant: string, state: string, lat: number, lon: number, mw: number, first: number, last: number, mwOld: number, oems: string, model: string, turbines: number, retro: number, offshore: number, plantId: number, repower: string, country: string, oem: string, sourceUrl?: string];
-export type Queue = [region: string, name: string, developer: string, state: string, county: string, lat: number, lon: number, mw: number, phase: string, stage: number, qYear: number, due: string, offshore: number, exact: number, country: string, url: string];
+export type Queue = [region: string, name: string, developer: string, state: string, county: string, lat: number, lon: number, mw: number, phase: string, stage: number, qYear: number, due: string, offshore: number, exact: number, country: string, url: string, note?: string];
 export type Oem = [name: string, mw: number, turbines: number, plants: number, byYear: Record<string, number>, byState: [string, number][], customers: [number, number][], models: [string, number][], mwOld: number, mwRecent: number, countries: Record<string, number>];
 export type DataCenter = [name: string, developer: string, status: string, mw: number, lat: number, lon: number, state: string, opens: string, county: string, country: string];
 /** An announced turbine order: [brand, model, project, country, state, lat, lon, mw, status, year, source url, eia plant id, note] */

@@ -409,7 +409,7 @@ const oems = [...oemAgg.entries()]
 // 5. Interconnection queues (wind requests still active)
 // queue: [region, name, developer, state, county, lat, lon, mw, phase, stage, qYear, due, offshore, exact, country, url]
 //   stage: 0 in study, 1 interconnection agreement signed (Canada: contract won), 2 construction started
-//   country and url are set only for Canadian rows (US rows are 'US' with no url)
+//   country, url and note are set only for Canadian rows (US rows are 'US' with no url)
 // =====================================================================================
 const queue = [];
 const queueAsOf = {};
@@ -593,7 +593,7 @@ await attempt('AESO list', async () => {
 const CA_STAGE = { zone: 0, proposed: 0, selected: 1, contracted: 1, approved: 1, build: 2 };
 for (const p of canadaFile.projects) {
   if (!p.url || !(p.lat && p.lon) || !(p.status in CA_STAGE)) { warnings.push(`grid-canada.json: skipped "${p.name}" (needs url, lat/lon and a known status)`); continue; }
-  queue.push([p.program ? p.program.replace(/\s*\(.*\)$/, '') : p.prov, p.name, [p.developer, p.partners].filter(Boolean).join(' · '), p.prov, p.place.split(',')[0], p.lat, p.lon, r1(p.mw || 0), p.status, CA_STAGE[p.status], 0, p.due ?? '', 0, 0, 'CA', p.url]);
+  queue.push([p.program ? p.program.replace(/\s*\(.*\)$/, '') : p.prov, p.name, [p.developer || '—', p.partners].filter(Boolean).join(' · '), p.prov, p.place.split(',')[0], p.lat, p.lon, r1(p.mw || 0), p.status, CA_STAGE[p.status], 0, p.due ?? '', p.offshore ? 1 : 0, 0, 'CA', p.url, p.note ?? '']);
 }
 queue.sort((a, b) => b[7] - a[7]);
 
