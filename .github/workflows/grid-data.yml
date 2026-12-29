@@ -33,7 +33,7 @@ jobs:
           path: .cache/grid
           key: grid-data-${{ github.run_id }}
           restore-keys: grid-data-
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
