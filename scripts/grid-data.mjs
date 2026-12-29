@@ -196,34 +196,39 @@ for (const r of eiaRows) {
   const prev = latest.get(k);
   if (!prev || new Date(prev.report_date).getTime() < t) latest.set(k, r);
 }
-// Months newer than PUDL's: read EIA's own 860M file (sheets Operating / Planned / Retired / Canceled).
-// A unit seen there replaces its PUDL record; units that moved to Retired or Canceled drop out.
-let eiaFull = false; // true once a complete EIA monthly file (not just PUDL's changelog) was read
+// EIA's own monthly 860M file (sheets Operating / Planned / Retired / Canceled), for the months around PUDL's
+// newest and after it. Each file is a complete snapshot: a unit in it replaces an older PUDL record, units that
+// moved to Retired or Canceled drop out, and planned units missing from the newest snapshot are dropped below.
+// eia.gov refuses GitHub's servers, so the files are also kept in the site bucket under grid-src/ (EIA data is
+// public domain): the daily job copies them into the cache first, and any run that reaches eia.gov adds new ones.
+let eiaSnapshot = ''; // newest complete EIA month read, 'YYYY-MM'
 if (asOfEia) {
   const sectorId = (s) => (/utility/i.test(s) ? 1 : /IPP/i.test(s) ? 2 : 4);
   const at = (y, m) => new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
   const now = new Date();
-  for (let d = new Date(asOfEia); ; ) {
-    d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
-    if (d >= new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))) break;
+  const pudl = new Date(asOfEia);
+  const thisMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  for (let d = new Date(Date.UTC(pudl.getUTCFullYear(), pudl.getUTCMonth() - 2, 1)); d.getTime() < thisMonth; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) {
     const y = d.getUTCFullYear(), m = d.getUTCMonth();
     const name = `eia860m-${y}-${String(m + 1).padStart(2, '0')}.xlsx`;
     const file = join(cache, name);
     if (!existsSync(file)) {
+      if (d.getTime() <= asOfEia) continue; // PUDL already has it; only fetch the gap
       try {
         const res = await fetch(SOURCES.eiaMonth(y, m), { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(120_000) });
         const buf = Buffer.from(await res.arrayBuffer());
-        if (!res.ok || buf[0] !== 0x50) { console.log(`  EIA-860M ${y}-${m + 1}: not available (HTTP ${res.status})`); break; }
+        if (!res.ok || buf[0] !== 0x50) { console.log(`  EIA-860M ${y}-${m + 1}: not on eia.gov for this client (HTTP ${res.status})`); continue; }
         writeFileSync(file, buf);
         meta[name] = today;
-      } catch (e) { console.log(`  EIA-860M ${y}-${m + 1}: ${e.message}`); break; }
+      } catch (e) { console.log(`  EIA-860M ${y}-${m + 1}: ${e.message}`); continue; }
     }
-    const ok = await attempt(`EIA-860M ${y}-${m + 1} (eia.gov)`, async () => {
+    const ok = await attempt(`EIA-860M ${y}-${m + 1} (eia.gov file)`, async () => {
       const wb = XLSX.read(readFileSync(file), { type: 'buffer', dense: true });
+      const snapshot = at(y, m);
       let n = 0;
       for (const sheet of wb.SheetNames) {
         const drop = /retired|cancel/i.test(sheet);
-        if (!drop && !/operating|planned/i.test(sheet)) continue;
+        if (/_PR$/.test(sheet) || (!drop && !/operating|planned/i.test(sheet))) continue; // _PR: Puerto Rico copies
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, raw: true });
         const hi = rows.findIndex((x) => x.includes('Entity ID'));
         if (hi < 0) continue;
@@ -233,12 +238,13 @@ if (asOfEia) {
           if (!['WT', 'WS'].includes(x[c('Prime Mover Code')]) || !Number(x[c('Plant ID')])) continue;
           const k = `${Number(x[c('Plant ID')])}/${String(x[c('Generator ID')]).trim()}`;
           const prev = latest.get(k) ?? {};
+          if (prev.report_date && ym(prev.report_date) > ym(snapshot)) continue; // PUDL has a newer change
           const status = drop ? 'XX' : (String(x[c('Status')] ?? '').match(/^\((\w+)\)/)?.[1] ?? prev.operational_status_code);
           const opY = Number(x[c('Operating Year')]), opM = Number(x[c('Operating Month')]);
           const plY = Number(x[c('Planned Operation Year')]), plM = Number(x[c('Planned Operation Month')]);
           latest.set(k, {
             ...prev,
-            report_date: at(y, m),
+            report_date: snapshot,
             plant_id_eia: Number(x[c('Plant ID')]), plant_name_eia: x[c('Plant Name')], generator_id: String(x[c('Generator ID')]).trim(),
             utility_id_eia: Number(x[c('Entity ID')]), utility_name_eia: x[c('Entity Name')], sector_id_eia: sectorId(String(x[c('Sector')] ?? '')),
             state: x[c('Plant State')], county: x[c('County')], balancing_authority_code_eia: x[c('Balancing Authority Code')] ?? prev.balancing_authority_code_eia,
@@ -253,10 +259,10 @@ if (asOfEia) {
       if (n < 100) throw new Error(`only ${n} wind units read; file layout may have changed`);
       return true;
     }, false);
-    if (!ok) break;
-    asOfEia = d.getTime();
-    eiaFull = true;
-    console.log(`  EIA-860M ${y}-${m + 1}: read from eia.gov`);
+    if (!ok) continue;
+    eiaSnapshot = ym(at(y, m));
+    if (d.getTime() > asOfEia) asOfEia = d.getTime();
+    console.log(`  EIA-860M ${y}-${m + 1}: complete monthly file read`);
   }
 }
 const yearNow = asOfEia ? new Date(asOfEia).getUTCFullYear() : new Date().getUTCFullYear();
@@ -268,9 +274,9 @@ const PLANNED = new Set(['P', 'L', 'T', 'U', 'V', 'TS', 'OT']);
 const OPERATING = new Set(['OP', 'OS', 'OA', 'SB']);
 // A planned unit whose expected date passed long ago and that EIA stopped updating is most likely dead.
 const staleBefore = new Date(`${yearNow - 2}-01-01`).getTime();
-// EIA's monthly file lists every planned unit, so when one was read, a unit missing from it was cancelled,
-// postponed or moved and is dropped. (PUDL's file is a changelog: unchanged units keep old dates, so not then.)
-const newestMonth = eiaFull ? ym(asOfEia) : '';
+// A planned unit neither in the newest complete EIA file nor changed since (in PUDL's changelog) was
+// cancelled, postponed or moved, and is dropped. Without any EIA file, PUDL alone can't tell, so none are.
+const newestMonth = eiaSnapshot;
 const plannedByPlant = new Map();
 const operByPlant = new Map();
 for (const g of latest.values()) {

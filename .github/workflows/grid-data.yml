@@ -33,11 +33,16 @@ jobs:
           path: .cache/grid
           key: grid-data-${{ github.run_id }}
           restore-keys: grid-data-
-      - run: node scripts/grid-data.mjs --fresh
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
+      # eia.gov refuses GitHub's servers: EIA's monthly files are kept in the bucket (grid-src/).
+      - name: Fetch kept EIA monthly files
+        run: aws s3 sync "s3://${{ vars.SITE_BUCKET }}/grid-src/" .cache/grid/ --exclude "*" --include "eia860m-*.xlsx" --only-show-errors
+      - run: node scripts/grid-data.mjs --fresh
+      - name: Keep any new EIA monthly file
+        run: aws s3 sync .cache/grid/ "s3://${{ vars.SITE_BUCKET }}/grid-src/" --exclude "*" --include "eia860m-*.xlsx" --only-show-errors
       - name: Upload the map data
         run: |
           for f in data.json base.json; do
