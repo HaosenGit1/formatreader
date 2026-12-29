@@ -40,7 +40,9 @@ const SOURCES = {
   // LBNL publishes once a year; update this link when the next edition is out (emp.lbl.gov/queues).
   // Alberta: the AESO posts a new connection project list every month; the newest link on this page is used.
   aeso: 'https://www.aeso.ca/grid/transmission-projects/connection-project-reporting/',
-  lbnl: 'https://emp.lbl.gov/sites/default/files/2025-08/LBNL_Ix_Queue_Data_File_thru2024_v2.xlsx',
+  lbnl: 'https://emp.lbl.gov/sites/default/files/2026-05/LBNL_Ix_Queue_Data_File_thru2025.xlsx',
+  // EIA's own monthly file, for months the PUDL nightly hasn't picked up yet (EIA's site may refuse some clients).
+  eiaMonth: (y, m) => `https://www.eia.gov/electricity/data/eia860m/xls/${['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'][m]}_generator${y}.xlsx`,
 };
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
@@ -194,6 +196,69 @@ for (const r of eiaRows) {
   const prev = latest.get(k);
   if (!prev || new Date(prev.report_date).getTime() < t) latest.set(k, r);
 }
+// Months newer than PUDL's: read EIA's own 860M file (sheets Operating / Planned / Retired / Canceled).
+// A unit seen there replaces its PUDL record; units that moved to Retired or Canceled drop out.
+let eiaFull = false; // true once a complete EIA monthly file (not just PUDL's changelog) was read
+if (asOfEia) {
+  const sectorId = (s) => (/utility/i.test(s) ? 1 : /IPP/i.test(s) ? 2 : 4);
+  const at = (y, m) => new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  const now = new Date();
+  for (let d = new Date(asOfEia); ; ) {
+    d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+    if (d >= new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))) break;
+    const y = d.getUTCFullYear(), m = d.getUTCMonth();
+    const name = `eia860m-${y}-${String(m + 1).padStart(2, '0')}.xlsx`;
+    const file = join(cache, name);
+    if (!existsSync(file)) {
+      try {
+        const res = await fetch(SOURCES.eiaMonth(y, m), { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(120_000) });
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (!res.ok || buf[0] !== 0x50) { console.log(`  EIA-860M ${y}-${m + 1}: not available (HTTP ${res.status})`); break; }
+        writeFileSync(file, buf);
+        meta[name] = today;
+      } catch (e) { console.log(`  EIA-860M ${y}-${m + 1}: ${e.message}`); break; }
+    }
+    const ok = await attempt(`EIA-860M ${y}-${m + 1} (eia.gov)`, async () => {
+      const wb = XLSX.read(readFileSync(file), { type: 'buffer', dense: true });
+      let n = 0;
+      for (const sheet of wb.SheetNames) {
+        const drop = /retired|cancel/i.test(sheet);
+        if (!drop && !/operating|planned/i.test(sheet)) continue;
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, raw: true });
+        const hi = rows.findIndex((x) => x.includes('Entity ID'));
+        if (hi < 0) continue;
+        const h = rows[hi].map((x) => String(x ?? '').trim());
+        const c = (k) => h.indexOf(k);
+        for (const x of rows.slice(hi + 1)) {
+          if (!['WT', 'WS'].includes(x[c('Prime Mover Code')]) || !Number(x[c('Plant ID')])) continue;
+          const k = `${Number(x[c('Plant ID')])}/${String(x[c('Generator ID')]).trim()}`;
+          const prev = latest.get(k) ?? {};
+          const status = drop ? 'XX' : (String(x[c('Status')] ?? '').match(/^\((\w+)\)/)?.[1] ?? prev.operational_status_code);
+          const opY = Number(x[c('Operating Year')]), opM = Number(x[c('Operating Month')]);
+          const plY = Number(x[c('Planned Operation Year')]), plM = Number(x[c('Planned Operation Month')]);
+          latest.set(k, {
+            ...prev,
+            report_date: at(y, m),
+            plant_id_eia: Number(x[c('Plant ID')]), plant_name_eia: x[c('Plant Name')], generator_id: String(x[c('Generator ID')]).trim(),
+            utility_id_eia: Number(x[c('Entity ID')]), utility_name_eia: x[c('Entity Name')], sector_id_eia: sectorId(String(x[c('Sector')] ?? '')),
+            state: x[c('Plant State')], county: x[c('County')], balancing_authority_code_eia: x[c('Balancing Authority Code')] ?? prev.balancing_authority_code_eia,
+            capacity_mw: Number(x[c('Nameplate Capacity (MW)')]) || prev.capacity_mw, latitude: Number(x[c('Latitude')]) || prev.latitude, longitude: Number(x[c('Longitude')]) || prev.longitude,
+            prime_mover_code: x[c('Prime Mover Code')], operational_status_code: status,
+            generator_operating_date: opY ? at(opY, (opM || 1) - 1) : prev.generator_operating_date,
+            current_planned_generator_operating_date: plY ? at(plY, (plM || 1) - 1) : prev.current_planned_generator_operating_date,
+          });
+          n++;
+        }
+      }
+      if (n < 100) throw new Error(`only ${n} wind units read; file layout may have changed`);
+      return true;
+    }, false);
+    if (!ok) break;
+    asOfEia = d.getTime();
+    eiaFull = true;
+    console.log(`  EIA-860M ${y}-${m + 1}: read from eia.gov`);
+  }
+}
 const yearNow = asOfEia ? new Date(asOfEia).getUTCFullYear() : new Date().getUTCFullYear();
 const OLD = yearNow - 15;
 const sectorOf = (s) => (Number(s) === 1 ? 1 : Number(s) === 2 || Number(s) === 3 ? 2 : 0);
@@ -203,6 +268,9 @@ const PLANNED = new Set(['P', 'L', 'T', 'U', 'V', 'TS', 'OT']);
 const OPERATING = new Set(['OP', 'OS', 'OA', 'SB']);
 // A planned unit whose expected date passed long ago and that EIA stopped updating is most likely dead.
 const staleBefore = new Date(`${yearNow - 2}-01-01`).getTime();
+// EIA's monthly file lists every planned unit, so when one was read, a unit missing from it was cancelled,
+// postponed or moved and is dropped. (PUDL's file is a changelog: unchanged units keep old dates, so not then.)
+const newestMonth = eiaFull ? ym(asOfEia) : '';
 const plannedByPlant = new Map();
 const operByPlant = new Map();
 for (const g of latest.values()) {
@@ -211,6 +279,7 @@ for (const g of latest.values()) {
   if (PLANNED.has(code)) {
     const due = g.current_planned_generator_operating_date ? new Date(g.current_planned_generator_operating_date).getTime() : 0;
     if (new Date(g.report_date).getTime() < staleBefore && due < staleBefore) continue;
+    if (newestMonth && ym(g.report_date) < newestMonth) continue;
     const k = `${g.plant_id_eia}/${code}`;
     const p = plannedByPlant.get(k) ?? { g, mw: 0, due: '' };
     p.mw += mw;
@@ -526,7 +595,9 @@ await attempt('LBNL queue', async () => {
   const rows = XLSX.utils.sheet_to_json(wb.Sheets['03. Complete Queue Data'], { header: 1, raw: true });
   const hi = rows.findIndex((r) => r[0] === 'q_id');
   const h = rows[hi];
-  const c = (k) => h.indexOf(k);
+  // Column names changed between editions (2025: type1, mw1, IA_status_clean; 2026: type_1, mw_1, IA_phase_clean).
+  const c = (k) => { const i = h.indexOf(k); return i >= 0 ? i : h.indexOf(k.replace(/(type|mw)(\d)$/, '$1_$2').replace('IA_status_clean', 'IA_phase_clean')); };
+  if (c('type1') < 0 || c('mw1') < 0) throw new Error('LBNL columns changed');
   const regions = new Set();
   for (const r of rows.slice(hi + 1)) {
     const region = r[c('region')];
@@ -538,7 +609,7 @@ await attempt('LBNL queue', async () => {
     addQueue(region, { name: na(r[c('project_name')]) || `${r[c('q_id')]} · ${na(r[c('poi_name')])}`, developer: na(r[c('developer')]), state: r[c('state')], county: r[c('county')], mw: Number(r[c(`mw${wi + 1}`)]) || Number(r[c('mw1')]), phase: `${iaStatus} (${r[c('utility')]})`, stage: /IA Executed|Construction/i.test(iaStatus) ? 1 : 0, qDate: excelDate(r[c('q_date')]), due: excelDate(r[c('prop_date')]), offshore: /Offshore/.test(String(r[c('type_clean')])) });
     regions.add(region);
   }
-  for (const reg of regions) queueAsOf[reg] = 'LBNL, end of 2024';
+  for (const reg of regions) queueAsOf[reg] = 'LBNL, end of 2025';
 }, null);
 
 // Projects already in EIA's planned list are shown from EIA (better data): drop their queue twins.
