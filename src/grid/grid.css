@@ -1,0 +1,455 @@
+:root {
+  /* chart + map series (dataviz reference palette, light) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-other: #a3a7ae;
+  --gr-hot: #e4572e;
+  --gr-early: #2f5bea;
+  --gr-late: #9aa0a6;
+  --gr-old: #9b59c4;
+  --gr-newer: #b9bdc5;
+  --gr-dc: #0f9d8a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme='light'])) {
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-other: #6f737b;
+    --gr-hot: #eb6263;
+    --gr-early: #5b8def;
+    --gr-late: #6f737b;
+    --gr-old: #a47be0;
+    --gr-newer: #5c606a;
+    --gr-dc: #1fb39d;
+  }
+}
+.grid-page {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.gr-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.gr-head .brand {
+  text-decoration: none;
+}
+.gr-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+.gr-asof {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: auto;
+}
+.gr-lang {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--fg);
+  border-radius: 8px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.gr-main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.gr-side {
+  width: 620px;
+  max-width: 50vw;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  min-height: 0;
+}
+.gr-map {
+  flex: 1;
+  background: color-mix(in srgb, #5b8fd6 16%, var(--bg));
+}
+.gr-filters {
+  padding: 10px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.gr-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.gr-search {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--fg);
+  font: inherit;
+}
+.gr-sel {
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+.gr-export {
+  margin-left: auto;
+}
+.gr-layers {
+  gap: 12px;
+}
+.gr-check {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gr-totals {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gr-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.gr-tabs button {
+  flex: 1;
+  padding: 9px 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.gr-tabs button.on {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.gr-list {
+  flex: 1;
+  overflow: auto;
+}
+.gr-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.gr-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+  text-align: left;
+  font-weight: 600;
+  padding: 6px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 12px;
+  z-index: 1;
+}
+.gr-table th.on {
+  color: var(--accent);
+}
+.gr-table th.on::after {
+  content: ' ↓';
+}
+.gr-table td {
+  padding: 6px 8px;
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.gr-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gr-table tr.click {
+  cursor: pointer;
+}
+.gr-table tr.click:hover td {
+  background: var(--accent-soft);
+}
+.gr-name {
+  display: block;
+  font-weight: 500;
+}
+.gr-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.gr-chip {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+}
+.gr-more {
+  padding: 8px;
+  color: var(--muted);
+  text-align: center;
+}
+.gr-detail {
+  padding: 10px 12px;
+}
+.gr-detail h2 {
+  margin: 6px 0 2px;
+  font-size: 17px;
+}
+.gr-detail h3 {
+  margin: 16px 0 4px;
+  font-size: 14px;
+}
+.gr-detail .gr-table-wrap {
+  margin: 0 -12px;
+}
+.gr-back {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+.gr-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.gr-stat {
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 8px;
+}
+.gr-stat-v {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.gr-stat-l {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.gr-links a,
+.gr-foot a {
+  color: var(--accent);
+}
+.gr-note,
+.gr-foot {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.gr-foot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+.gr-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  min-width: 200px;
+}
+.gr-linkbtn {
+  margin-top: 6px;
+  border: 0;
+  background: none;
+  color: #2f5bea;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+}
+.gr-legend {
+  max-width: 230px;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  box-shadow: var(--shadow);
+}
+.gr-legend b {
+  display: block;
+  margin-top: 2px;
+}
+.gr-leg-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gr-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid;
+  display: inline-block;
+}
+.gr-leg-note {
+  color: var(--muted);
+  margin-top: 4px;
+}
+.leaflet-container {
+  font-family: var(--font-ui);
+  background: transparent;
+}
+@media (max-width: 800px) {
+  .gr-main {
+    flex-direction: column-reverse;
+  }
+  .gr-side {
+    width: auto;
+    max-width: none;
+    height: 50%;
+    border-right: 0;
+  }
+  .gr-asof {
+    display: none;
+  }
+}
+
+.gr-table td:first-child {
+  min-width: 200px;
+}
+.gr-table th {
+  white-space: normal;
+}
+
+.gr-other {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+.gr-pad {
+  padding: 4px 12px;
+}
+.gr-explain {
+  padding: 8px 12px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.gr-explain p {
+  margin: 6px 0 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.gr-timing {
+  gap: 14px;
+}
+.gr-sub-inline {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.gr-sel-sm {
+  padding: 2px 4px;
+  font-size: 12px;
+}
+.gr-chart-box {
+  padding: 10px 12px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.gr-chart-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.gr-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.gr-chart-wrap {
+  position: relative;
+}
+.gr-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.gr-chart .gr-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.gr-chart .gr-axis {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.gr-chart .gr-hit:hover {
+  fill: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.gr-tip {
+  position: absolute;
+  top: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  min-width: 180px;
+  z-index: 2;
+}
+.gr-diamond-icon {
+  background: none;
+  border: 0;
+}
+.gr-diamond {
+  display: block;
+  transform: rotate(45deg) scale(0.78);
+  border: 1.5px solid;
+  box-sizing: border-box;
+}
+.gr-diamond-leg {
+  width: 9px;
+  height: 9px;
+  display: inline-block;
+  border: 0;
+}
+.gr-dot-thick {
+  border-width: 3px;
+  box-sizing: border-box;
+}
+.gr-sel {
+  max-width: 190px;
+}

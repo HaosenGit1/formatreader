@@ -50,6 +50,10 @@ const EXCEPTIONS: Record<string, string[]> = {
   'src/notes/sync.ts': ['fetch (only local blob/URL reads are allowed; add an explicit exception if ever needed)'],
   // Notes "Export": offers the visitor's own notes as a NEW file download.
   'src/notes/backup.ts': ['download links'],
+  // Wind market maps (grid.html, brands.html: separate internal pages — never the file viewer): read
+  // their own public data files from this site (grid/data.json, grid/base.json) and offer the table
+  // shown as a NEW CSV download. No file opened in FormatReader is read or sent.
+  'src/grid/shared.ts': ['fetch (only local blob/URL reads are allowed; add an explicit exception if ever needed)', 'download links'],
   'src/categories/archives/archive/extract-all.ts': ['File System Access pickers (write access to disk)', 'file handles that can write', 'download links'],
 };
 

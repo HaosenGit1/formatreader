@@ -14,3 +14,7 @@ api/notes/dist/
 
 # Whisper model files for local testing (scripts/whisper-model.sh; on the site they live in S3 models/)
 public/models/
+.cache/
+
+# wind map data: built daily by .github/workflows/grid-data.yml, not kept in git
+public/grid/

@@ -229,7 +229,7 @@ export default defineConfig(({ mode }) =>
           target: ['es2020', 'chrome87', 'safari14', 'firefox90'],
           sourcemap: false,
           rollupOptions: {
-            input: { main: resolve('index.html'), formats: resolve('formats.html'), notes: resolve('notes.html') },
+            input: { main: resolve('index.html'), formats: resolve('formats.html'), notes: resolve('notes.html'), grid: resolve('grid.html'), brands: resolve('brands.html') },
             output: {
               // Small helpers shared by the app and every viewer live in their own file. Otherwise they sit
               // in the app's entry file, and any change to the front page would rename every viewer file

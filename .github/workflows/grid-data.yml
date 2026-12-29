@@ -1,0 +1,46 @@
+name: Wind map data (daily)
+
+# Rebuilds formatreader.com/grid/data.json (grid.html, brands.html) every day from the
+# public sources in scripts/grid-data.mjs and uploads only that data. A source that fails
+# keeps its last good copy (kept in the Actions cache); the script refuses to publish if
+# the result is clearly broken.
+on:
+  schedule:
+    - cron: '30 11 * * *' # after PUDL's nightly EIA build
+  workflow_dispatch:
+
+permissions:
+  id-token: write # short-lived AWS login, same role as the site deploy
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  data:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .cache/grid
+          key: grid-data-${{ github.run_id }}
+          restore-keys: grid-data-
+      - run: node scripts/grid-data.mjs --fresh
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Upload the map data
+        run: |
+          for f in data.json base.json; do
+            aws s3 cp "public/grid/$f" "s3://${{ vars.SITE_BUCKET }}/grid/$f" --content-type "application/json" --cache-control "public, max-age=0, must-revalidate" --only-show-errors
+          done
+          aws cloudfront create-invalidation --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" --paths "/grid/*" --query 'Invalidation.Id' --output text

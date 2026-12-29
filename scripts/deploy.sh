@@ -10,6 +10,9 @@ DIST=$(node -p "require('./deploy.config.json').distributionId")
 SITE=$(node -p "require('./deploy.config.json').site")
 
 npm test
+# Wind map data: the copy the daily job published (else build it here).
+mkdir -p public/grid
+curl -fsS "$SITE/grid/data.json" -o public/grid/data.json && curl -fsS "$SITE/grid/base.json" -o public/grid/base.json && node -e "for (const f of ['data','base']) JSON.parse(require('fs').readFileSync('public/grid/'+f+'.json', 'utf8'))" || node scripts/grid-data.mjs --fresh
 npm run build
 npm run build:portable
 

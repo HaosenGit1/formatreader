@@ -1,0 +1,14 @@
+{
+  "about": "Announced turbine orders for wind projects in North America, for brands.html. Add only orders with a public source (press release or news); never guess. eia = EIA plant id when the project is in EIA-860M (location, MW and date then come from EIA). status: build (under construction), plan (ordered, not yet building) or op (operating farm whose brand the turbine databases lack; matched by name). Coordinates given here without EIA are approximate unless the note says otherwise.",
+  "updated": "2026-12-29",
+  "orders": [
+    { "brand": "Siemens Gamesa", "model": "SG 14-222 DD (176)", "project": "Coastal Virginia Offshore Wind (CVOW)", "eia": 64550, "status": "build", "url": "https://www.siemensgamesa.com/newsroom/2021/12/211220-siemens-gamesa-press-release-offshore-dominion-energy-usa" },
+    { "brand": "Siemens Gamesa", "model": "SG 11.0-200 DD (84)", "project": "Sunrise Wind", "eia": 67435, "status": "build", "url": "https://www.offshorewind.biz/2026/04/17/first-turbine-up-at-new-yorks-second-offshore-wind-farm/" },
+    { "brand": "Vestas", "model": "V236-15.0 MW (54)", "project": "Empire Wind 1", "eia": 68443, "status": "build", "url": "https://offshorewind.biz/2024/09/09/equinor-orders-empire-wind-1-turbines-at-vestas" },
+    { "brand": "Vestas", "model": "342 MW order", "project": "Alle-Catt Wind Energy", "eia": 62954, "status": "build", "url": "https://www.windtech-international.com/projects-and-contracts/vestas-wins-342-mw-order-in-the-usa" },
+    { "brand": "Vestas", "model": "V162-6.2 MW (20)", "project": "Haute-Chaudière", "country": "CA", "state": "QC", "lat": 46.2, "lon": -70.6, "mw": 124, "status": "plan", "owner": "EDF power solutions", "url": "https://constructionreviewonline.com/20-vestas-turbines-to-power-124-mw-haute-chaudiere-wind-project-in-quebec/", "note": "approximate location (Chaudière-Appalaches region)" },
+    { "brand": "Vestas", "model": "347 MW order", "project": "PPAW 1 Wind Energy Center", "country": "CA", "state": "QC", "lat": 47.6, "lon": -69.2, "mw": 350, "status": "plan", "url": "https://constructionreviewonline.com/ppaw-1-wind-energy-center-in-quebec-secures-us800-million-in-financing/", "note": "approximate location (eastern Quebec)" },
+    { "brand": "Goldwind", "model": "GW 2.5 MW PMDD", "project": "Parque eólico Penonomé", "country": "PA", "status": "op", "url": "https://www.goldwindamericas.com/node/15" },
+    { "brand": "Vestas", "model": "V80-2.0 MW (51)", "project": "Parque Eólico Oaxaca I", "country": "MX", "status": "op", "url": "https://www.power-technology.com/marketdata/oaxaca-i-mexico/" }
+  ]
+}

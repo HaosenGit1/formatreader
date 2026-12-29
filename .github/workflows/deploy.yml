@@ -30,6 +30,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Wind map data (the copy the daily job published; built fresh if there is none yet)
+        run: |
+          mkdir -p public/grid
+          curl -fsS https://formatreader.com/grid/data.json -o public/grid/data.json && curl -fsS https://formatreader.com/grid/base.json -o public/grid/base.json && node -e "for (const f of ['data','base']) JSON.parse(require('fs').readFileSync('public/grid/'+f+'.json', 'utf8'))" || node scripts/grid-data.mjs --fresh
       - run: npm run build
         env:
           VITE_GA_ID: ${{ vars.VITE_GA_ID }} # anonymous visit statistics (website only)
