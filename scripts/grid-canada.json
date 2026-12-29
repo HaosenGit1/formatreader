@@ -1,0 +1,790 @@
+{
+ "about": "Canadian wind projects and procurements from official sources (provincial utilities, regulators, governments) and news, for grid.html and brands.html. Canada has no national database of planned projects; Alberta's AESO list is read automatically (scripts/grid-data.mjs), everything else is kept here by hand. Every entry needs a source url. 'place' is the municipality or nearest town used to put the project on the map (geocoded once with OpenStreetMap Nominatim into lat/lon); locations are approximate. status: zone (development zone / partnership, no project yet), proposed, selected (won a procurement, contract pending), contracted (power purchase agreement signed), approved (permits granted), build (under construction).",
+ "updated": "2026-12-29",
+ "projects": [
+  {
+   "name": "Arthabaska",
+   "prov": "QC",
+   "developer": "Boralex",
+   "partners": "MRC d'Arthabaska",
+   "mw": 265.2,
+   "status": "contracted",
+   "due": "2029-12",
+   "program": "Hydro-Québec A/O 2023-01",
+   "place": "Victoriaville, Québec",
+   "url": "https://www.regie-energie.qc.ca/fr/participants/dossiers/R-4264-2024/doc/R-4264-2024-B-0004-Dem-Piece-2024_05_31.pdf",
+   "lat": 46.055,
+   "lon": -71.96
+  },
+  {
+   "name": "Monnoir",
+   "prov": "QC",
+   "developer": "Boralex",
+   "partners": "Coopérative régionale d'électricité de St-Jean-Baptiste-de-Rouville",
+   "mw": 100,
+   "status": "contracted",
+   "due": "2027-12",
+   "program": "Hydro-Québec A/O 2023-01",
+   "place": "Saint-Jean-Baptiste, Québec",
+   "url": "https://www.regie-energie.qc.ca/fr/participants/dossiers/R-4264-2024/doc/R-4264-2024-B-0004-Dem-Piece-2024_05_31.pdf",
+   "lat": 45.521,
+   "lon": -73.124
+  },
+  {
+   "name": "Lotbinière Ndakina",
+   "prov": "QC",
+   "developer": "Innergex",
+   "partners": "Abénakis d'Odanak, Abénakis de Wôlinak, MRC de Lotbinière",
+   "mw": 100,
+   "status": "contracted",
+   "due": "2028-12",
+   "program": "Hydro-Québec A/O 2023-01",
+   "place": "Saint-Flavien, Québec",
+   "url": "https://www.regie-energie.qc.ca/fr/participants/dossiers/R-4264-2024/doc/R-4264-2024-B-0004-Dem-Piece-2024_05_31.pdf",
+   "lat": 46.514,
+   "lon": -71.596
+  },
+  {
+   "name": "Peshu Napeu",
+   "prov": "QC",
+   "developer": "Innergex",
+   "partners": "Innus de Pessamit, MRC de Manicouagan",
+   "mw": 300,
+   "status": "contracted",
+   "due": "2029-12",
+   "program": "Hydro-Québec A/O 2023-01",
+   "place": "Pessamit, Québec",
+   "url": "https://www.regie-energie.qc.ca/fr/participants/dossiers/R-4264-2024/doc/R-4264-2024-B-0004-Dem-Piece-2024_05_31.pdf",
+   "lat": 48.942,
+   "lon": -68.641
+  },
+  {
+   "name": "Pohénégamook–Picard–Saint-Antonin–Wolastokuk 2",
+   "prov": "QC",
+   "developer": "Invenergy",
+   "partners": "Alliance de l'énergie de l'Est",
+   "mw": 291.4,
+   "status": "contracted",
+   "due": "2029-12",
+   "program": "Hydro-Québec A/O 2023-01",
+   "place": "Saint-Antonin, Québec",
+   "url": "https://www.regie-energie.qc.ca/fr/participants/dossiers/R-4264-2024/doc/R-4264-2024-B-0004-Dem-Piece-2024_05_31.pdf",
+   "lat": 47.761,
+   "lon": -69.48
+  },
+  {
+   "name": "Les Jardins",
+   "prov": "QC",
+   "developer": "Kruger Énergie",
+   "partners": "Mohawks de Kahnawà:ke, MRC Jardins-de-Napierville",
+   "mw": 147,
+   "status": "contracted",
+   "due": "2028-12",
+   "program": "Hydro-Québec A/O 2023-01",
+   "place": "Napierville, Québec",
+   "url": "https://www.regie-energie.qc.ca/fr/participants/dossiers/R-4264-2024/doc/R-4264-2024-B-0004-Dem-Piece-2024_05_31.pdf",
+   "lat": 45.186,
+   "lon": -73.404
+  },
+  {
+   "name": "Saint-Paul-de-Montminy",
+   "prov": "QC",
+   "developer": "Kruger Énergie",
+   "partners": "Alliance de l'énergie de l'Est",
+   "mw": 196,
+   "status": "contracted",
+   "due": "2027-12",
+   "program": "Hydro-Québec A/O 2023-01",
+   "place": "Saint-Paul-de-Montminy, Québec",
+   "url": "https://www.regie-energie.qc.ca/fr/participants/dossiers/R-4264-2024/doc/R-4264-2024-B-0004-Dem-Piece-2024_05_31.pdf",
+   "lat": 46.73,
+   "lon": -70.361
+  },
+  {
+   "name": "Broughton",
+   "prov": "QC",
+   "developer": "Pattern",
+   "partners": "Abénakis d'Odanak, Abénakis de Wôlinak, MRC des Appalaches, MRC de L'Érable",
+   "mw": 150,
+   "status": "contracted",
+   "due": "2029-12",
+   "program": "Hydro-Québec A/O 2023-01",
+   "place": "Saint-Pierre-de-Broughton, Québec",
+   "url": "https://www.regie-energie.qc.ca/fr/participants/dossiers/R-4264-2024/doc/R-4264-2024-B-0004-Dem-Piece-2024_05_31.pdf",
+   "lat": 46.244,
+   "lon": -71.208
+  },
+  {
+   "name": "Des Neiges – Secteur Sud",
+   "prov": "QC",
+   "developer": "Boralex",
+   "partners": "Hydro-Québec, Énergir, Côte-de-Beaupré",
+   "mw": 400,
+   "status": "build",
+   "due": "",
+   "program": "Des Neiges (1,200 MW in 3 sectors)",
+   "place": "Saint-Tite-des-Caps, Québec",
+   "url": "https://us.boralex.com/en/projects-and-sites/wind-des-neiges-secteur-sud",
+   "lat": 47.142,
+   "lon": -70.771
+  },
+  {
+   "name": "Des Neiges – Secteur Charlevoix",
+   "prov": "QC",
+   "developer": "Boralex",
+   "partners": "Hydro-Québec, Énergir, MRC de Charlevoix",
+   "mw": 400,
+   "status": "build",
+   "due": "",
+   "program": "Des Neiges (1,200 MW in 3 sectors)",
+   "place": "Saint-Urbain, Québec",
+   "url": "https://www.boralex.com/en/projects-and-sites/wind-des-neiges-secteur-charlevoix",
+   "lat": 47.558,
+   "lon": -70.54
+  },
+  {
+   "name": "Zone Wocawson",
+   "prov": "QC",
+   "developer": "Hydro-Québec, Alliance de l'énergie de l'Est, Innergex",
+   "partners": "Première Nation Wolastoqiyik Wahsipekuk",
+   "mw": 1000,
+   "status": "zone",
+   "due": "",
+   "program": "Hydro-Québec large wind partnerships (10,000 MW by 2035)",
+   "place": "Rivière-du-Loup, Québec",
+   "url": "https://nouvelles.hydroquebec.com/nouvelles/communiques/bas-saint-laurent/zone-wocawson-nouvelle-etape-developpement-eolien-partenariat-quebec.html",
+   "lat": 47.854,
+   "lon": -69.533
+  },
+  {
+   "name": "Zone Chamouchouane",
+   "prov": "QC",
+   "developer": "Hydro-Québec + MRC + First Nations",
+   "partners": "",
+   "mw": 0,
+   "status": "zone",
+   "due": "",
+   "program": "Hydro-Québec large wind partnerships (10,000 MW by 2035)",
+   "place": "Saint-Félicien, Québec",
+   "url": "https://lactualite.com/lactualite-affaires/energie-eolienne-quebec-entre-dans-une-nouvelle-ere/",
+   "lat": 48.654,
+   "lon": -72.449
+  },
+  {
+   "name": "Zone Nutinamu-Chauvin",
+   "prov": "QC",
+   "developer": "Hydro-Québec + MRC + First Nations",
+   "partners": "",
+   "mw": 0,
+   "status": "zone",
+   "due": "",
+   "program": "Hydro-Québec large wind partnerships (10,000 MW by 2035)",
+   "place": "Saguenay, Québec",
+   "url": "https://lactualite.com/lactualite-affaires/energie-eolienne-quebec-entre-dans-une-nouvelle-ere/",
+   "lat": 48.406,
+   "lon": -71.069
+  },
+  {
+   "name": "Zone Gespe'gewa'gi",
+   "prov": "QC",
+   "developer": "Hydro-Québec + MRC + First Nations",
+   "partners": "",
+   "mw": 0,
+   "status": "zone",
+   "due": "",
+   "program": "Hydro-Québec large wind partnerships (10,000 MW by 2035)",
+   "place": "Gaspé, Québec",
+   "url": "https://lactualite.com/lactualite-affaires/energie-eolienne-quebec-entre-dans-une-nouvelle-ere/",
+   "lat": 48.832,
+   "lon": -64.484
+  },
+  {
+   "name": "Boulder and Elkhart Wind Project",
+   "prov": "BC",
+   "developer": "Elemental Energy",
+   "partners": "Upper Nicola Band",
+   "mw": 94,
+   "status": "contracted",
+   "due": "",
+   "program": "BC Hydro 2024 Call for Power",
+   "place": "Merritt, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2024ECS0048-001643",
+   "lat": 50.112,
+   "lon": -120.788
+  },
+  {
+   "name": "Brewster Wind Project",
+   "prov": "BC",
+   "developer": "Capstone Infrastructure",
+   "partners": "Wei Wai Kum First Nation",
+   "mw": 197,
+   "status": "contracted",
+   "due": "",
+   "program": "BC Hydro 2024 Call for Power",
+   "place": "Campbell River, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2024ECS0048-001643",
+   "lat": 50.023,
+   "lon": -125.244
+  },
+  {
+   "name": "Highland Valley Wind Project",
+   "prov": "BC",
+   "developer": "Capstone Infrastructure",
+   "partners": "Ashcroft Indian Band",
+   "mw": 197,
+   "status": "contracted",
+   "due": "",
+   "program": "BC Hydro 2024 Call for Power",
+   "place": "Logan Lake, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2024ECS0048-001643",
+   "lat": 50.494,
+   "lon": -120.813
+  },
+  {
+   "name": "K2 Wind Project",
+   "prov": "BC",
+   "developer": "Innergex",
+   "partners": "Westbank First Nation",
+   "mw": 160,
+   "status": "contracted",
+   "due": "",
+   "program": "BC Hydro 2024 Call for Power",
+   "place": "West Kelowna, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2024ECS0048-001643",
+   "lat": 49.859,
+   "lon": -119.583
+  },
+  {
+   "name": "Mount Mabel Wind Project",
+   "prov": "BC",
+   "developer": "Capstone Infrastructure",
+   "partners": "Lower Nicola Indian Band",
+   "mw": 143,
+   "status": "contracted",
+   "due": "",
+   "program": "BC Hydro 2024 Call for Power",
+   "place": "Enderby, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2024ECS0048-001643",
+   "lat": 50.55,
+   "lon": -119.14
+  },
+  {
+   "name": "Nilhts'I Ecoener Project",
+   "prov": "BC",
+   "developer": "Ecoener",
+   "partners": "Lheidli T'enneh",
+   "mw": 140,
+   "status": "contracted",
+   "due": "",
+   "program": "BC Hydro 2024 Call for Power",
+   "place": "Prince George, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2024ECS0048-001643",
+   "lat": 53.913,
+   "lon": -122.745
+  },
+  {
+   "name": "Nithi Mountain Wind Project",
+   "prov": "BC",
+   "developer": "Innergex",
+   "partners": "Stellat'en First Nation",
+   "mw": 200,
+   "status": "contracted",
+   "due": "",
+   "program": "BC Hydro 2024 Call for Power",
+   "place": "Fraser Lake, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2024ECS0048-001643",
+   "lat": 54.06,
+   "lon": -124.844
+  },
+  {
+   "name": "Stewart Creek Wind Project",
+   "prov": "BC",
+   "developer": "Innergex",
+   "partners": "West Moberly First Nations",
+   "mw": 200,
+   "status": "contracted",
+   "due": "",
+   "program": "BC Hydro 2024 Call for Power",
+   "place": "Chetwynd, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2024ECS0048-001643",
+   "lat": 55.696,
+   "lon": -121.639
+  },
+  {
+   "name": "Taylor Wind Project",
+   "prov": "BC",
+   "developer": "EDF Renewables",
+   "partners": "Saulteau First Nations",
+   "mw": 200,
+   "status": "contracted",
+   "due": "",
+   "program": "BC Hydro 2024 Call for Power",
+   "place": "Taylor, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2024ECS0048-001643",
+   "lat": 56.159,
+   "lon": -120.688
+  },
+  {
+   "name": "Bessie Wind Project",
+   "prov": "BC",
+   "developer": "",
+   "partners": "51% First Nations equity",
+   "mw": 251,
+   "status": "selected",
+   "due": "2033-10",
+   "program": "BC Hydro 2025 Call for Power",
+   "place": "Dawson Creek, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2026ECS0014-000552",
+   "lat": 55.761,
+   "lon": -120.236
+  },
+  {
+   "name": "Nicola Wind Project",
+   "prov": "BC",
+   "developer": "",
+   "partners": "51% First Nations equity",
+   "mw": 496,
+   "status": "selected",
+   "due": "2033-10",
+   "program": "BC Hydro 2025 Call for Power",
+   "place": "West Kelowna, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2026ECS0014-000552",
+   "lat": 49.859,
+   "lon": -119.583
+  },
+  {
+   "name": "Sweetwater Wind Project",
+   "prov": "BC",
+   "developer": "",
+   "partners": "51% First Nations equity",
+   "mw": 210,
+   "status": "selected",
+   "due": "2033-10",
+   "program": "BC Hydro 2025 Call for Power",
+   "place": "Dawson Creek, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2026ECS0014-000552",
+   "lat": 55.761,
+   "lon": -120.236
+  },
+  {
+   "name": "Taylor South Wind Project",
+   "prov": "BC",
+   "developer": "",
+   "partners": "51% First Nations equity",
+   "mw": 201,
+   "status": "selected",
+   "due": "2033-10",
+   "program": "BC Hydro 2025 Call for Power",
+   "place": "Taylor, British Columbia",
+   "url": "https://news.gov.bc.ca/releases/2026ECS0014-000552",
+   "lat": 56.159,
+   "lon": -120.688
+  },
+  {
+   "name": "Northern Breeze Wind Project",
+   "prov": "ON",
+   "developer": "Northern Breeze Wind Project Inc.",
+   "partners": "Fort William First Nation, Red Rock Indian Band",
+   "mw": 200,
+   "status": "contracted",
+   "due": "",
+   "program": "IESO LT2(e-1)",
+   "place": "Thunder Bay, Ontario",
+   "url": "https://ieso.ca/-/media/Files/IESO/Document-Library/long-term-rfp/energy/LT2e-1-Public-Result-Table-with-Prices-2026-05-08.pdf",
+   "lat": 48.406,
+   "lon": -89.26
+  },
+  {
+   "name": "Rose Valley Wind Energy Project",
+   "prov": "SK",
+   "developer": "Potentia Renewables",
+   "partners": "Indigenous partners (M-Squared)",
+   "mw": 200,
+   "status": "build",
+   "due": "2027-12",
+   "program": "SaskPower 2024 South-Central wind RFP",
+   "place": "Moose Jaw, Saskatchewan",
+   "url": "https://www.saskpower.com/about-us/media-information/news-releases/2026/construction-on-200-mw-rose-valley-wind-project-now-underway",
+   "note": "south-central Saskatchewan; map position is only the region",
+   "lat": 50.397,
+   "lon": -105.536
+  },
+  {
+   "name": "Eigg Mountain Wind",
+   "prov": "NS",
+   "developer": "RES Canada",
+   "partners": "Mi'kmaw communities",
+   "mw": 150,
+   "status": "contracted",
+   "due": "2028-12",
+   "program": "Nova Scotia Green Choice (round 1)",
+   "place": "Antigonish, Nova Scotia",
+   "url": "https://news.novascotia.ca/en/2026/09/11/second-call-affordable-clean-energy-through-green-choice-program",
+   "lat": 45.621,
+   "lon": -61.99
+  },
+  {
+   "name": "Sugar Maple Wind Energy Project",
+   "prov": "NS",
+   "developer": "SWEB Development (W.E.B.)",
+   "partners": "Glooscap First Nation (majority owner)",
+   "mw": 112,
+   "status": "approved",
+   "due": "2028-12",
+   "program": "Nova Scotia Green Choice (round 1)",
+   "place": "New Glasgow, Nova Scotia",
+   "url": "https://news.novascotia.ca/en/2026/05/22/sugar-maple-wind-energy-project-approved",
+   "lat": 45.587,
+   "lon": -62.648
+  },
+  {
+   "name": "Salmon River Wind",
+   "prov": "NB",
+   "developer": "Natural Forces",
+   "partners": "Wolastoqey Resource Developments",
+   "mw": 200,
+   "status": "contracted",
+   "due": "2028-12",
+   "program": "NB Power 2025 wind PPAs",
+   "place": "Chipman, New Brunswick",
+   "url": "https://renewablesassociation.ca/canrea-members-sign-agreements-to-build-new-wind-power-projects-in-new-brunswick/",
+   "lat": 46.176,
+   "lon": -65.881
+  },
+  {
+   "name": "Paqt'smawei Sipu Wind",
+   "prov": "NB",
+   "developer": "Natural Forces",
+   "partners": "L'nui Menikuk First Nation, Mi'gmaq United Investment Network",
+   "mw": 100,
+   "status": "contracted",
+   "due": "2028-12",
+   "program": "NB Power 2025 wind PPAs",
+   "place": "Miramichi, New Brunswick",
+   "url": "https://renewablesassociation.ca/canrea-members-sign-agreements-to-build-new-wind-power-projects-in-new-brunswick/",
+   "lat": 47.03,
+   "lon": -65.47
+  },
+  {
+   "name": "Astuwicuwon Wind",
+   "prov": "NB",
+   "developer": "Eolectric",
+   "partners": "Sitansisk First Nation",
+   "mw": 92,
+   "status": "contracted",
+   "due": "2028-12",
+   "program": "NB Power 2025 wind PPAs",
+   "place": "Fredericton, New Brunswick",
+   "url": "https://www.astuwicuwon.com/",
+   "lat": 45.949,
+   "lon": -66.629
+  },
+  {
+   "name": "Papoqji'jg Wind",
+   "prov": "NB",
+   "developer": "Eolectric (bought from ABO Energy, 2026)",
+   "partners": "Pabineau First Nation",
+   "mw": 60,
+   "status": "contracted",
+   "due": "2028-12",
+   "program": "NB Power 2025 wind PPAs",
+   "place": "Bathurst, New Brunswick",
+   "url": "https://www.aboenergy.com/ca/company/projects/papoqjijg-wind/index.php",
+   "lat": 47.621,
+   "lon": -65.654
+  },
+  {
+   "name": "Moose Meadows Wind",
+   "prov": "NB",
+   "developer": "",
+   "partners": "",
+   "mw": 200,
+   "status": "proposed",
+   "due": "",
+   "program": "New Brunswick proposals (news, no PPA yet)",
+   "place": "Bois-Joli, New Brunswick",
+   "url": "https://www.cbc.ca/news/canada/new-brunswick/power-wind-agreement-nb-bois-joli-crown-land-9.7348598",
+   "lat": 47.978,
+   "lon": -66.49
+  },
+  {
+   "name": "Argentia wind farm",
+   "prov": "NL",
+   "developer": "Pattern",
+   "partners": "",
+   "mw": 300,
+   "status": "proposed",
+   "due": "",
+   "program": "Newfoundland proposals (news)",
+   "place": "Placentia, Newfoundland and Labrador",
+   "url": "https://ourgreatminds.com/2026/12/17/nl-energy-mineral-map-business-opportunities-2026/",
+   "lat": 47.244,
+   "lon": -53.964
+  }
+ ],
+ "procurements": [
+  {
+   "prov": "QC",
+   "name": "Hydro-Québec A/O 2026-01 (wind)",
+   "size": "5–10 TWh/yr (about 1,500–3,000 MW)",
+   "dates": "Launched 2026-04-10; bids due 2026-09-04; results not yet announced",
+   "note": "Extra points for Québec content and partnership with host communities and First Nations.",
+   "url": "https://www.hydroquebec.com/achats-electricite-quebec/appels-propositions/2026-01.html"
+  },
+  {
+   "prov": "QC",
+   "name": "Hydro-Québec turbine procurement (call for proposals to 5 qualified turbine makers)",
+   "size": "Multi-billion dollars; for 10,000 MW of new wind by 2035",
+   "dates": "Under way (reported May 2026); the five makers are not named publicly",
+   "note": "Directly relevant to turbine sales: Hydro-Québec buys turbines for its large partnership zones.",
+   "url": "https://www.lapresse.ca/affaires/entreprises/2026-05-11/hydro-quebec-veut-maximiser-les-retombees-d-un-important-contrat-eolien.php"
+  },
+  {
+   "prov": "ON",
+   "name": "IESO LT2 Window 2 (energy)",
+   "size": "Not yet set (Window 1 drew 18 wind proposals; 1 wind contract)",
+   "dates": "Final RFP Q1 2027; proposals Q2/Q3 2027; contract award Q1 2028",
+   "note": "",
+   "url": "https://www.ieso.ca/-/media/Files/IESO/Document-Library/engage/long-term-rfp/lt2-rfp-20260820-presentation.pdf"
+  },
+  {
+   "prov": "MB",
+   "name": "Manitoba Hydro Indigenous majority-owned wind call",
+   "size": "Up to 600 MW (farms of 90–200 MW)",
+   "dates": "RFP-1 (200 MW) closed 2026-07-07, preferred proponent spring 2027; RFP-2 expected 2nd half 2027",
+   "note": "11 qualified suppliers incl. partnerships with Boralex, Innergex, Potentia, RES, Enerfin, Clearlight.",
+   "url": "https://www.hydro.mb.ca/corporate/call-for-wind-power/"
+  },
+  {
+   "prov": "NS",
+   "name": "Nova Scotia Green Choice, round 2",
+   "size": "1,200 GWh/yr (about 350 MW); onshore wind 2–150 MW per project",
+   "dates": "Projects to be announced May 2027",
+   "note": "Each farm co-owned with a Mi'kmaw community.",
+   "url": "https://news.novascotia.ca/en/2026/09/11/second-call-affordable-clean-energy-through-green-choice-program"
+  },
+  {
+   "prov": "SK",
+   "name": "SaskPower South-Central zone",
+   "size": "700 MW wind + solar approved by 2027",
+   "dates": "Rose Valley (200 MW) building; further competitions posted on SaskTenders / MERX",
+   "note": "",
+   "url": "https://www.saskpower.com/about-us/media-information/news-releases/2026/construction-on-200-mw-rose-valley-wind-project-now-underway"
+  },
+  {
+   "prov": "AB",
+   "name": "AESO connection list (Alberta)",
+   "size": "Wind projects in the monthly AESO list, read automatically",
+   "dates": "Updated monthly",
+   "note": "Alberta's 2023–24 pause on renewable approvals and its connection reform cut the wind pipeline sharply.",
+   "url": "https://www.aeso.ca/grid/transmission-projects/connection-project-reporting/"
+  }
+ ],
+ "aesoAreas": {
+  "13": [
+   53.28,
+   -110.009,
+   "Lloydminster"
+  ],
+  "17": [
+   58.503,
+   -119.4,
+   "Rainbow Lake"
+  ],
+  "18": [
+   58.512,
+   -117.144,
+   "High Level"
+  ],
+  "19": [
+   56.234,
+   -117.291,
+   "Peace River"
+  ],
+  "20": [
+   55.171,
+   -118.795,
+   "Grande Prairie"
+  ],
+  "21": [
+   55.433,
+   -116.484,
+   "High Prairie"
+  ],
+  "22": [
+   53.889,
+   -119.119,
+   "Grande Cache"
+  ],
+  "23": [
+   55.067,
+   -117.283,
+   "Valleyview"
+  ],
+  "24": [
+   54.406,
+   -116.8,
+   "Fox Creek"
+  ],
+  "25": [
+   56.729,
+   -111.389,
+   "Fort McMurray"
+  ],
+  "26": [
+   54.718,
+   -115.401,
+   "Swan Hills"
+  ],
+  "27": [
+   54.721,
+   -113.286,
+   "Athabasca"
+  ],
+  "28": [
+   54.46,
+   -110.193,
+   "Cold Lake"
+  ],
+  "29": [
+   53.399,
+   -117.589,
+   "Hinton"
+  ],
+  "30": [
+   53.221,
+   -114.983,
+   "Drayton Valley"
+  ],
+  "31": [
+   52.968,
+   -113.368,
+   "Wetaskiwin"
+  ],
+  "32": [
+   52.84,
+   -110.851,
+   "Wainwright"
+  ],
+  "33": [
+   53.713,
+   -113.215,
+   "Fort Saskatchewan"
+  ],
+  "35": [
+   52.269,
+   -113.814,
+   "Red Deer"
+  ],
+  "36": [
+   52.434,
+   -111.783,
+   "Alliance"
+  ],
+  "37": [
+   52.414,
+   -110.64,
+   "Provost"
+  ],
+  "38": [
+   52.094,
+   -114.739,
+   "Caroline"
+  ],
+  "39": [
+   51.657,
+   -114.138,
+   "Didsbury"
+  ],
+  "40": [
+   53.559,
+   -114.478,
+   "Wabamun"
+  ],
+  "42": [
+   51.645,
+   -111.927,
+   "Hanna"
+  ],
+  "43": [
+   51.5,
+   -111.683,
+   "Sheerness"
+  ],
+  "44": [
+   51.099,
+   -115.051,
+   "Seebe"
+  ],
+  "45": [
+   51.044,
+   -113.393,
+   "Strathmore"
+  ],
+  "46": [
+   50.58,
+   -113.871,
+   "High River"
+  ],
+  "47": [
+   50.571,
+   -111.893,
+   "Brooks"
+  ],
+  "48": [
+   50.955,
+   -110.008,
+   "Empress"
+  ],
+  "49": [
+   50.162,
+   -113.64,
+   "Stavely"
+  ],
+  "52": [
+   50.069,
+   -112.108,
+   "Vauxhall"
+  ],
+  "53": [
+   49.727,
+   -113.408,
+   "Fort Macleod"
+  ],
+  "54": [
+   49.695,
+   -112.833,
+   "Lethbridge"
+  ],
+  "55": [
+   49.367,
+   -113.517,
+   "Glenwood"
+  ],
+  "56": [
+   53.5,
+   -112.05,
+   "Vegreville"
+  ],
+  "57": [
+   51.286,
+   -114.011,
+   "Airdrie"
+  ],
+  "60": [
+   53.546,
+   -113.491,
+   "Edmonton"
+  ],
+  "04": [
+   50.043,
+   -110.679,
+   "Medicine Hat"
+  ],
+  "06": [
+   51.046,
+   -114.058,
+   "Calgary"
+  ]
+ }
+}

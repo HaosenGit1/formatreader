@@ -3,13 +3,14 @@
  * Panama, Caribbean) by turbine brand: operating (turbine databases: USWTDB, NRCan, OpenStreetMap),
  * under construction and planned (EIA-860M, with the brand only where an order was announced:
  * scripts/grid-orders.json, every entry with its source). For Goldwind and its competitors.
+ * Also the repowering view (farms 15+ years old); planned projects without a known brand are on grid.html.
  */
 import '../style.css';
 import './grid.css';
 import * as L from 'leaflet';
 import { h } from '../core/dom';
 
-import { areaOf, baseMap, chip, css, exportCsv, fmt, header, legendControl, legendDot, loadData, pct, pop, radius, stat, t, table, twoLine, where, type Area, type Data } from './shared';
+import { areaOf, baseMap, chip, css, exportCsv, fmt, header, legendControl, legendDot, loadData, pct, pop, radius, saveArea, savedArea, stat, t, table, twoLine, where, type Area, type Data } from './shared';
 
 /** One wind farm on this page. status: op operating, build under construction, plan planned. */
 interface Site { name: string; brand: string; brands: string; model: string; status: 'op' | 'build' | 'plan'; mw: number; lat: number; lon: number; country: string; state: string; owner: string; year: string; source: string; url: string; turbines: number }
@@ -23,11 +24,12 @@ const UNKNOWN = 'Unknown';
 const state = {
   tab: 'overview' as 'overview' | 'sites',
   q: '',
-  area: 'all' as Area,
+  area: savedArea(),
   st: '',
   brand: '', // '' all brands; otherwise only this one
   status: { op: true, build: true, plan: true } as Record<Site['status'], boolean>,
   unknown: false, // show sites whose brand isn't public
+  oldOnly: false, // operating farms 15+ years old (repowering)
   selected: null as string | null,
   sort: { overview: { key: 'op' }, sites: { key: 'mw' }, detail: { key: 'mw' } },
 };
@@ -61,7 +63,8 @@ function prepare() {
 const textMatch = (...parts: string[]) => !state.q || parts.some((p) => p && p.toLowerCase().includes(state.q));
 const placeOk = (s: Site) => (state.area === 'all' || areaOf(s.country) === state.area) && (!state.st || s.state === state.st);
 const brandOk = (s: Site) => (state.selected ? s.brands.includes(state.selected) || s.brand === state.selected : state.brand ? s.brand === state.brand || s.brands.includes(state.brand) : true);
-const siteRows = () => sites.filter((s) => state.status[s.status] && (state.unknown || s.brand !== UNKNOWN || state.selected) && brandOk(s) && placeOk(s) && textMatch(s.name, s.owner, s.brand, s.model, s.state));
+const isOld = (s: Site) => s.status === 'op' && Number(s.year) > 0 && Number(s.year) <= D.asOf.year - 15;
+const siteRows = () => sites.filter((s) => (state.oldOnly ? isOld(s) : state.status[s.status]) && (state.unknown || s.brand !== UNKNOWN || state.selected) && brandOk(s) && placeOk(s) && textMatch(s.name, s.owner, s.brand, s.model, s.state));
 
 // ---------- map ----------
 let map: L.Map;
@@ -242,17 +245,18 @@ function render(fit = false) {
   const statesIn = [...new Set(sites.filter((s) => state.area === 'all' || areaOf(s.country) === state.area).map((s) => s.state))].filter(Boolean).sort();
   const search = h('input', { class: 'gr-search', type: 'search', placeholder: t('searchBrands'), value: state.q });
   search.addEventListener('input', () => { state.q = search.value.trim().toLowerCase(); renderList(); drawMap(); });
-  const areaSel = h('select', { class: 'gr-sel', onchange: (e) => { state.area = (e.target as HTMLSelectElement).value as Area; state.st = ''; render(true); } }, ...(['all', 'US', 'CA', 'MX', 'CAR'] as Area[]).map((a) => h('option', { value: a, selected: a === state.area }, t(`area_${a}`))));
+  const areaSel = h('select', { class: 'gr-sel', onchange: (e) => { state.area = (e.target as HTMLSelectElement).value as Area; saveArea(state.area); state.st = ''; render(true); } }, ...(['all', 'US', 'CA', 'MX', 'CAR'] as Area[]).map((a) => h('option', { value: a, selected: a === state.area }, t(`area_${a}`))));
   const stSel = h('select', { class: 'gr-sel', onchange: (e) => { state.st = (e.target as HTMLSelectElement).value; render(true); } }, h('option', { value: '' }, t('allStates')), ...statesIn.map((s) => h('option', { value: s, selected: s === state.st }, s)));
   const brands = [...new Set([...CHART_BRANDS, ...D.oems.map((o) => o[0]), ...D.orders.map((o) => o[0])])].filter((b) => b !== UNKNOWN);
   const brandSel = h('select', { class: 'gr-sel', onchange: (e) => { state.brand = (e.target as HTMLSelectElement).value; render(true); } }, h('option', { value: '' }, t('allMakers')), ...brands.map((b) => h('option', { value: b, selected: b === state.brand }, b)));
   const check = (k: Site['status'], label: string) => h('label', { class: 'gr-check' }, h('input', { type: 'checkbox', checked: state.status[k], onchange: (e) => { state.status[k] = (e.target as HTMLInputElement).checked; render(); } }), label);
   const unknown = h('label', { class: 'gr-check' }, h('input', { type: 'checkbox', checked: state.unknown, onchange: (e) => { state.unknown = (e.target as HTMLInputElement).checked; render(); } }), t('showUnknown'));
+  const old = h('label', { class: 'gr-check' }, h('input', { type: 'checkbox', checked: state.oldOnly, onchange: (e) => { state.oldOnly = (e.target as HTMLInputElement).checked; if (state.oldOnly) { state.tab = 'sites'; state.selected = null; } render(true); } }), t('oldOnly'));
   side.replaceChildren(
     h('div', { class: 'gr-filters' },
       h('div', { class: 'gr-row' }, search),
       h('div', { class: 'gr-row' }, areaSel, stSel, brandSel, h('button', { class: 'btn gr-export', type: 'button', onclick: () => exportCsv(`wind-brands-${state.selected ?? state.tab}-${D.asOf.built}`) }, t('export'))),
-      h('div', { class: 'gr-row gr-layers' }, check('op', t('stOp')), check('build', t('stBuild')), check('plan', t('stPlan')), unknown),
+      h('div', { class: 'gr-row gr-layers' }, check('op', t('stOp')), check('build', t('stBuild')), check('plan', t('stPlan')), unknown, old),
     ),
     h('nav', { class: 'gr-tabs' }, ...([['overview', t('tabBrands')], ['sites', t('tabSites')]] as const).map(([k, label]) => h('button', { type: 'button', class: k === state.tab && !state.selected ? 'on' : '', onclick: () => { state.tab = k; state.selected = null; render(true); } }, label))),
     h('div', { class: 'gr-list', id: 'list' }),
@@ -273,6 +277,5 @@ function renderList() {
   map = await baseMap('map');
   layer.addTo(map);
   legendEl = legendControl(map);
-  render();
-
+  render(true);
 })();

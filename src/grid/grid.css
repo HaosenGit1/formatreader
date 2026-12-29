@@ -453,3 +453,8 @@
 .gr-sel {
   max-width: 190px;
 }
+
+/* Canada tab: procurement calendar */
+.gr-procs { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.gr-procs li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.45; }
+.gr-procs li a { color: inherit; }

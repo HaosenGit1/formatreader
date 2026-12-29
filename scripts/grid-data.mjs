@@ -38,6 +38,8 @@ const SOURCES = {
   caiso: 'https://www.caiso.com/PublishedDocuments/PublicQueueReport.xlsx',
   nyiso: 'https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx',
   // LBNL publishes once a year; update this link when the next edition is out (emp.lbl.gov/queues).
+  // Alberta: the AESO posts a new connection project list every month; the newest link on this page is used.
+  aeso: 'https://www.aeso.ca/grid/transmission-projects/connection-project-reporting/',
   lbnl: 'https://emp.lbl.gov/sites/default/files/2025-08/LBNL_Ix_Queue_Data_File_thru2024_v2.xlsx',
 };
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
@@ -405,8 +407,9 @@ const oems = [...oemAgg.entries()]
 
 // =====================================================================================
 // 5. Interconnection queues (wind requests still active)
-// queue: [region, name, developer, state, county, lat, lon, mw, phase, stage, qYear, due, offshore, exact]
-//   stage: 0 in study, 1 interconnection agreement signed, 2 construction started
+// queue: [region, name, developer, state, county, lat, lon, mw, phase, stage, qYear, due, offshore, exact, country, url]
+//   stage: 0 in study, 1 interconnection agreement signed (Canada: contract won), 2 construction started
+//   country and url are set only for Canadian rows (US rows are 'US' with no url)
 // =====================================================================================
 const queue = [];
 const queueAsOf = {};
@@ -416,7 +419,7 @@ function addQueue(region, { name, developer, state, county, mw, phase, stage, qD
   const st = stateAbbr(state);
   const p = place(st, county, `${region}${name}`);
   if (!p || !(mw > 0)) return;
-  queue.push([region, String(name ?? '').trim() || '(unnamed)', String(developer ?? '').trim(), st, String(county ?? '').trim(), p[0], p[1], r1(mw), String(phase ?? '').trim(), stage, qDate ? new Date(qDate).getUTCFullYear() || 0 : 0, ym(due), offshore ? 1 : 0, p[2]]);
+  queue.push([region, String(name ?? '').trim() || '(unnamed)', String(developer ?? '').trim(), st, String(county ?? '').trim(), p[0], p[1], r1(mw), String(phase ?? '').trim(), stage, qDate ? new Date(qDate).getUTCFullYear() || 0 : 0, ym(due), offshore ? 1 : 0, p[2], 'US', '']);
 }
 const live = new Set();
 
@@ -549,6 +552,52 @@ for (let i = queue.length - 1; i >= 0; i--) {
 queue.sort((a, b) => b[7] - a[7]);
 
 // =====================================================================================
+// 5b. Canada. No national list of planned projects exists, so: Alberta's AESO connection list
+// (monthly, read automatically) plus the provincial procurements kept by hand in
+// scripts/grid-canada.json (Québec, BC, Ontario, Saskatchewan, Nova Scotia, New Brunswick, NL).
+// =====================================================================================
+const queueUs = queue.length;
+const canadaFile = JSON.parse(readFileSync(join(root, 'scripts/grid-canada.json'), 'utf8'));
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+await attempt('AESO list', async () => {
+  const page = readFileSync(await get('aeso-page.html', SOURCES.aeso), 'utf8');
+  const links = [...page.matchAll(/href="([^"]*\/(\w+)-(\d{4})-Project-List\.xlsx)"/g)]
+    .filter((m) => MONTHS.includes(m[2]))
+    .map((m) => ({ url: new URL(m[1], SOURCES.aeso).href, key: Number(m[3]) * 12 + MONTHS.indexOf(m[2]), label: `${m[2]} ${m[3]}` }))
+    .sort((a, b) => b.key - a.key);
+  if (!links.length) throw new Error('no project list link on the AESO page');
+  const wb = XLSX.read(readFileSync(await get('q-aeso.xlsx', links[0].url)), { type: 'buffer', cellDates: true });
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true });
+  const h = rows[0].map((x) => String(x ?? '').trim());
+  const c = (k) => h.indexOf(k);
+  if (c('Project Name') < 0 || c('MW Type') < 0) throw new Error('AESO list columns changed');
+  let n = 0;
+  for (const r of rows.slice(1)) {
+    if (!/wind/i.test(String(r[c('MW Type')] ?? '')) || /energized|cancel|withdrawn/i.test(String(r[c('Status')] ?? ''))) continue;
+    // A project can connect in up to 3 steps (EN1..EN3); its size is the largest supply (STS) MW.
+    const mw = Math.max(...[1, 2, 3].map((k) => Number(r[c(`EN${k} STS MW`)]) || 0));
+    const isd = [1, 2, 3].map((k) => r[c(`EN${k} ISD`)]).filter((d) => d instanceof Date).sort((a, b) => b - a)[0];
+    const area = String(r[c('Planning Area')] ?? '');
+    const at = canadaFile.aesoAreas[area.slice(0, 2)];
+    if (!at) { warnings.push(`AESO: unknown planning area "${area}" (add it to aesoAreas in grid-canada.json)`); continue; }
+    const stageNo = Number(r[c('Stage')]) || 0;
+    const name = String(r[c('Project Name')] ?? '').trim();
+    // AESO stages: 1 scope, 2 proposal, 3 needs/facility application, 4 approval, 5 construction / energization.
+    queue.push(['AESO', name.replace(/^P\d+\s+/, ''), '', 'AB', `${area.slice(3)} (planning area)`, r4(at[0] + jitter(name, 'a')), r4(at[1] + jitter(name, 'o')), r1(mw), `AESO stage ${stageNo}${r[c('Cluster')] ? ` · ${r[c('Cluster')]}` : ''} · ${r[c('Status')]}`, stageNo >= 5 ? 2 : stageNo >= 3 ? 1 : 0, r[c('Applied On')] instanceof Date ? r[c('Applied On')].getUTCFullYear() : 0, isd ? ym(isd) : '', 0, 0, 'CA', links[0].url]);
+    n++;
+  }
+  if (!n) throw new Error('no wind rows found');
+  queueAsOf.AESO = links[0].label;
+}, null);
+
+const CA_STAGE = { zone: 0, proposed: 0, selected: 1, contracted: 1, approved: 1, build: 2 };
+for (const p of canadaFile.projects) {
+  if (!p.url || !(p.lat && p.lon) || !(p.status in CA_STAGE)) { warnings.push(`grid-canada.json: skipped "${p.name}" (needs url, lat/lon and a known status)`); continue; }
+  queue.push([p.program ? p.program.replace(/\s*\(.*\)$/, '') : p.prov, p.name, [p.developer, p.partners].filter(Boolean).join(' · '), p.prov, p.place.split(',')[0], p.lat, p.lon, r1(p.mw || 0), p.status, CA_STAGE[p.status], 0, p.due ?? '', 0, 0, 'CA', p.url]);
+}
+queue.sort((a, b) => b[7] - a[7]);
+
+// =====================================================================================
 // 6. Data centers (North America incl. Central America and the Caribbean), not cancelled
 // dcs: [name, developer, status, mw, lat, lon, state, opens, county, country]
 // =====================================================================================
@@ -592,7 +641,7 @@ const orders = ordersFile.orders
 // Output
 // =====================================================================================
 const data = {
-  asOf: { eia: asOfEia ? ym(asOfEia) : '', uswtdb: usTurbineAsOf, cawtdb: meta['ca-wtdb.xlsx'] ?? '', osm: meta['osm-wind.json'] ?? '', dc: dcAsOf, orders: ordersFile.updated ?? '', queue: queueAsOf, built: today, year: yearNow },
+  asOf: { eia: asOfEia ? ym(asOfEia) : '', uswtdb: usTurbineAsOf, cawtdb: meta['ca-wtdb.xlsx'] ?? '', osm: meta['osm-wind.json'] ?? '', dc: dcAsOf, orders: ordersFile.updated ?? '', canada: canadaFile.updated ?? '', queue: queueAsOf, built: today, year: yearNow },
   companies,
   planned,
   operating,
@@ -600,6 +649,7 @@ const data = {
   oems,
   dcs,
   orders,
+  canada: { updated: canadaFile.updated, procurements: canadaFile.procurements },
 };
 
 // Base map: North American countries (Natural Earth via world-atlas) and US states (us-atlas).
@@ -626,7 +676,7 @@ const byCountry = operating.reduce((m, o) => ((m[o[16]] = (m[o[16]] ?? 0) + o[5]
 console.log(`✓ ${join(outDir, 'data.json')} (${(JSON.stringify(data).length / 1024).toFixed(0)} KB)`);
 console.log(`  EIA-860M ${data.asOf.eia}: ${planned.length} planned wind projects (${sum(planned, 6)} MW)`);
 console.log(`  operating: ${operating.length} plants, MW by country ${JSON.stringify(Object.fromEntries(Object.entries(byCountry).map(([k, v]) => [k, Math.round(v)])))}`);
-console.log(`  queues: ${queue.length} active wind requests (${sum(queue, 7)} MW; ${queueAll - queue.length} already in EIA) ${JSON.stringify(queueAsOf)}`);
+console.log(`  queues: ${queue.length} active wind requests (${sum(queue, 7)} MW; ${queueAll - queueUs} already in EIA; ${queue.length - queueUs} in Canada) ${JSON.stringify(queueAsOf)}`);
 console.log(`  makers: ${oems.slice(0, 6).map((o) => `${o[0]} ${Math.round(o[1])}`).join(', ')}`);
 console.log(`  data centers: ${dcs.length} (${sum(dcs, 3)} MW), as of ${dcAsOf}`);
 for (const w of warnings) console.log(`  ! ${w}`);

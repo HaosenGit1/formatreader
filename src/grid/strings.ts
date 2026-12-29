@@ -35,7 +35,16 @@ export const S = {
     zh: '"现在接触"：已获批未开工的 EIA 项目，以及已签并网协议、投运还在一年以后的排队项目，通常还没定风机。"提早布局"：还在并网研究阶段，离投运一般还有 3～5 年，排队项目大约只有两到三成最终能建成。"可能已晚"：已开工或已公布风机订单。',
     en: '"Talk now": EIA projects approved but not started, and queue requests with a signed interconnection agreement that are more than a year from operation; turbines are usually not chosen yet. "Get in early": still in interconnection study, typically 3–5 years out; only about a fifth to a third of queue requests get built. "Probably late": construction started or a turbine order announced.',
   },
-  oppsUsOnly: { zh: '加拿大、墨西哥和中美洲没有公开的规划项目数据库，这里只显示美国的机会；那些地区的项目请看风机品牌地图里已公布的订单。', en: 'Canada, Mexico and Central America have no public database of planned projects, so opportunities are US only; see announced orders on the turbine brand map for those regions.' },
+  oppsUsOnly: { zh: '墨西哥和中美洲没有公开的规划项目数据库，这里只有已公布的风机订单。', en: 'Mexico and Central America have no public database of planned projects; only announced turbine orders are shown.' },
+  oppsCaNote: { zh: '加拿大：阿尔伯塔来自 AESO 每月的并网项目清单（每天自动检查），位置是规划区所在城镇；其他省份来自各省电力采购结果和官方公告（人工整理，每条附来源），位置是项目所在市镇，都是近似位置。', en: 'Canada: Alberta comes from the AESO monthly connection project list (checked daily), placed at the planning-area town; other provinces come from provincial procurement results and official announcements (kept by hand, each with its source), placed at the nearest town. All locations are approximate.' },
+  tabCanada: { zh: '加拿大', en: 'Canada' },
+  caProcure: { zh: '加拿大电力采购（正在进行和即将开始）', en: 'Canadian power procurements (open and upcoming)' },
+  caDevs: { zh: '加拿大项目开发商（点一下看项目）', en: 'Developers of the Canadian pipeline (click for projects)' },
+  caNote: { zh: '加拿大的新风电几乎都通过省级电力公司招标（魁北克 Hydro-Québec、BC Hydro、安大略 IESO、萨省 SaskPower、曼省 Manitoba Hydro、新斯科舍、新不伦瑞克 NB Power），中标后才定风机，所以中标的开发商就是最直接的客户；Hydro-Québec 还在直接采购风机。大部分项目要求原住民持股。', en: 'Almost all new Canadian wind is bought through provincial tenders (Hydro-Québec, BC Hydro, Ontario IESO, SaskPower, Manitoba Hydro, Nova Scotia, NB Power); turbines are chosen after a project wins, so the winning developers are the most direct customers. Hydro-Québec is also buying turbines itself. Most calls require First Nations ownership.' },
+  caSources: { zh: '加拿大各省采购整理于', en: 'Canadian procurements compiled' },
+  projects: { zh: '项目数', en: 'Projects' },
+  orderWord: { zh: '风机订单公告', en: 'Turbine order' },
+  operOnBrands: { zh: '在运风场见风机品牌地图 ›', en: 'Operating farms: see the brand map ›' },
   stOp: { zh: '在运', en: 'Operating' },
   stBuild: { zh: '在建', en: 'Under construction' },
   stPlan: { zh: '规划', en: 'Planned' },
@@ -70,7 +79,6 @@ export const S = {
   dcShort: { zh: '数据中心', en: 'Data centers' },
   tabCompanies: { zh: '客户', en: 'Customers' },
   tabOems: { zh: '竞争对手', en: 'Competitors' },
-  tabRepower: { zh: '换机机会', en: 'Repowering' },
   tabDc: { zh: '数据中心', en: 'Data centers' },
   search: { zh: '搜索公司、项目、县、风机型号…', en: 'Search company, project, county, turbine…' },
   allStates: { zh: '全部州', en: 'All states' },
@@ -79,7 +87,6 @@ export const S = {
   kindIpp: { zh: 'IPP / 开发商', en: 'IPP / developer' },
   kindOther: { zh: '其他', en: 'Other' },
   export: { zh: '导出 CSV', en: 'Export CSV' },
-  oldOnly: { zh: '只看 15 年以上风场', en: 'Only plants 15+ years old' },
   company: { zh: '公司（EIA 运营方）', en: 'Company (EIA operator)' },
   project: { zh: '项目', en: 'Project' },
   plant: { zh: '风场', en: 'Plant' },
@@ -115,9 +122,7 @@ export const S = {
   legBuilding: { zh: '在建 / 已建成待投运', en: 'Under construction / built' },
   legApproved: { zh: '已获批，未开工', en: 'Approved, not started' },
   legEarly: { zh: '规划 / 审批中', en: 'Planned / in permitting' },
-  legOperating: { zh: '在运风场', en: 'Operating wind' },
-  legOld: { zh: '15 年以上（换机机会）', en: '15+ years (repowering)' },
-  legNewer: { zh: '较新', en: 'Newer' },
+  oldOnly: { zh: '只看 15 年以上（换机机会）', en: '15+ years only (repowering)' },
   legDemand: { zh: '用电需求', en: 'Demand' },
   legDc: { zh: '数据中心', en: 'Data centers' },
   legSize: { zh: '圆越大，容量越大', en: 'Circle size = capacity' },
@@ -142,6 +147,20 @@ export const STAGE: Record<string, T> = {
   U: { zh: '在建（<50%）', en: 'Under construction (<50%)' },
   V: { zh: '在建（>50%）', en: 'Under construction (>50%)' },
   TS: { zh: '已建成，待投运', en: 'Built, not yet operating' },
+};
+
+/** Status of a Canadian project in scripts/grid-canada.json. */
+export const CA_STATUS: Record<string, T> = {
+  zone: { zh: '开发区（还没有具体项目）', en: 'Development zone (no project yet)' },
+  proposed: { zh: '提议中，未中标', en: 'Proposed, no contract' },
+  selected: { zh: '已中标，合同待签', en: 'Selected, contract pending' },
+  contracted: { zh: '已签购电合同', en: 'Power contract signed' },
+  approved: { zh: '已获环评批准', en: 'Permits approved' },
+  build: { zh: '在建', en: 'Under construction' },
+};
+
+export const PROV: Record<string, T> = {
+  AB: { zh: '阿尔伯塔', en: 'Alberta' }, BC: { zh: '不列颠哥伦比亚', en: 'British Columbia' }, MB: { zh: '曼尼托巴', en: 'Manitoba' }, NB: { zh: '新不伦瑞克', en: 'New Brunswick' }, NL: { zh: '纽芬兰与拉布拉多', en: 'Newfoundland & Labrador' }, NS: { zh: '新斯科舍', en: 'Nova Scotia' }, ON: { zh: '安大略', en: 'Ontario' }, PE: { zh: '爱德华王子岛', en: 'PEI' }, QC: { zh: '魁北克', en: 'Québec' }, SK: { zh: '萨斯喀彻温', en: 'Saskatchewan' },
 };
 
 /** EIA sector: 1 electric utility; 2–3 independent power producers; 4–7 commercial and industrial. */

@@ -7,13 +7,13 @@ import { S, type Lang } from './strings';
 export type Company = [id: number, name: string, sector: number, country: string];
 export type Planned = [co: number, plant: string, state: string, county: string, lat: number, lon: number, mw: number, status: string, due: string, ba: string, offshore: number, plantId: number];
 export type Operating = [co: number, plant: string, state: string, lat: number, lon: number, mw: number, first: number, last: number, mwOld: number, oems: string, model: string, turbines: number, retro: number, offshore: number, plantId: number, repower: string, country: string, oem: string, sourceUrl?: string];
-export type Queue = [region: string, name: string, developer: string, state: string, county: string, lat: number, lon: number, mw: number, phase: string, stage: number, qYear: number, due: string, offshore: number, exact: number];
+export type Queue = [region: string, name: string, developer: string, state: string, county: string, lat: number, lon: number, mw: number, phase: string, stage: number, qYear: number, due: string, offshore: number, exact: number, country: string, url: string];
 export type Oem = [name: string, mw: number, turbines: number, plants: number, byYear: Record<string, number>, byState: [string, number][], customers: [number, number][], models: [string, number][], mwOld: number, mwRecent: number, countries: Record<string, number>];
 export type DataCenter = [name: string, developer: string, status: string, mw: number, lat: number, lon: number, state: string, opens: string, county: string, country: string];
 /** An announced turbine order: [brand, model, project, country, state, lat, lon, mw, status, year, source url, eia plant id, note] */
 export type Order = [oem: string, model: string, project: string, country: string, state: string, lat: number, lon: number, mw: number, status: string, year: string, url: string, plantId: number, note: string];
 export interface Data {
-  asOf: { eia: string; uswtdb: string; cawtdb: string; osm: string; dc: string; orders: string; queue: Record<string, string>; built: string; year: number };
+  asOf: { eia: string; uswtdb: string; cawtdb: string; osm: string; dc: string; orders: string; canada: string; queue: Record<string, string>; built: string; year: number };
   companies: Company[];
   planned: Planned[];
   operating: Operating[];
@@ -21,7 +21,10 @@ export interface Data {
   oems: Oem[];
   dcs: DataCenter[];
   orders: Order[];
+  canada: { updated: string; procurements: Procurement[] };
 }
+/** An open or upcoming Canadian power procurement (hand-kept in scripts/grid-canada.json). */
+export interface Procurement { prov: string; name: string; size: string; dates: string; note: string; url: string }
 
 export let lang: Lang = (localStorage.getItem('fr.grid.lang') as Lang) || (navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en');
 export const t = (k: keyof typeof S) => S[k][lang];
@@ -32,6 +35,9 @@ export const where = (...p: string[]) => p.filter(Boolean).join(', ');
 export const chip = (label: string, color: string) => h('span', { class: 'gr-chip', style: `--c:${color}` }, label);
 export const twoLine = (a: string, b: string) => h('span', {}, h('span', { class: 'gr-name' }, a), h('span', { class: 'gr-sub' }, b));
 export type Area = 'all' | 'US' | 'CA' | 'MX' | 'CAR';
+/** The area filter is remembered; Canada is the default focus. */
+export const savedArea = (): Area => (localStorage.getItem('fr.grid.area') as Area) || 'CA';
+export const saveArea = (a: Area) => localStorage.setItem('fr.grid.area', a);
 export const areaOf = (country: string): Area => (country === 'US' ? 'US' : country === 'CA' ? 'CA' : country === 'MX' ? 'MX' : 'CAR');
 
 /** Circle radius: area proportional to MW, on the same scale on both pages. */
